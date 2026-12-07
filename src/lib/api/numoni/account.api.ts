@@ -1,9 +1,9 @@
 import { NUMONI_ENDPOINTS } from './endpoints'
 import { apiRead, apiSend, apiUpload } from './request'
-import { accountPolicy, accountProfiles, apiCredentials } from './mocks/account'
-import { child, isObj, list, num, obj, str, tier, type Obj } from './parse'
+import { accountPolicy, accountProfiles } from './mocks/account'
+import { child, num, obj, str, tier, type Obj } from './parse'
 import type {
-  AccountPolicy, AccountProfiles, ApiCredential, BusinessProfile, IssuedCredential, SubAdminInput, UploadedFile, UserProfile,
+  AccountPolicy, AccountProfiles, BusinessProfile, SubAdminInput, UploadedFile, UserProfile,
 } from './types/account'
 
 const E = NUMONI_ENDPOINTS.account
@@ -66,50 +66,6 @@ export function updateBusinessProfile(universalId: string, patch: BusinessProfil
   return apiSend('PATCH', E.businessProfile(universalId), patch, updated(patch, toBusinessProfile, 'profile', 'merchant'), (b) => b)
 }
 
-function toCredential(o: Obj): ApiCredential {
-  const publicKey = str(o, 'publicKey', 'pk', 'public_key', 'publishableKey') ?? ''
-  return {
-    id: str(o, 'id', '_id', 'credentialId', 'keyId') ?? publicKey,
-    publicKey,
-    secretKeyHint: str(o, 'secretKeyHint', 'secretKeyMasked', 'secretKeyPrefix', 'skPrefix', 'skLast4'),
-    environment: str(o, 'environment', 'env', 'mode'),
-    createdAt: str(o, 'createdAt', 'created_at', 'issuedAt'),
-  }
-}
-
-/**
- * Active Fintech / Enterprise SK/PK pairs, without their secrets. Pairs are
- * issued when the account reaches Tier 2.
- * @endpoint GET /credentials/enterprise/{universalId}
- */
-export function listApiCredentials(universalId: string): Promise<ApiCredential[]> {
-  return apiRead(
-    E.credentials(universalId),
-    (raw) => list(raw, 'credentials', 'keys').filter(isObj).map(toCredential).filter((c) => c.publicKey),
-    () => apiCredentials,
-  )
-}
-
-/**
- * Revokes the active pair and issues a new one. The secret key is in this
- * response only — it can't be read again.
- * @endpoint POST /credentials/enterprise/{universalId}/rotate
- */
-export function rotateApiCredentials(universalId: string): Promise<IssuedCredential> {
-  return apiSend(
-    'POST',
-    E.rotateCredentials(universalId),
-    undefined,
-    (raw) => {
-      const o = child(obj(raw), 'credential', 'credentials', 'keys', 'pair') ?? obj(raw)
-      return { ...toCredential(o), secretKey: str(o, 'secretKey', 'sk', 'secret_key', 'secret') ?? '' }
-    },
-    () => {
-      const id = crypto.randomUUID().replace(/-/g, '')
-      return { id: `cred_${id.slice(0, 8)}`, publicKey: `pk_test_numoni_${id.slice(0, 12)}`, secretKey: `sk_test_numoni_${id.slice(12)}`, environment: 'test', createdAt: new Date().toISOString() }
-    },
-  )
-}
 
 /**
  * Adds a sub-admin (team member) under the signed-in account; the Gateway
@@ -174,3 +130,4 @@ export function toPolicy(raw: unknown, universalId: string): AccountPolicy {
 export function getMyPolicy(universalId: string): Promise<AccountPolicy> {
   return apiRead(E.policy, (raw) => toPolicy(raw, universalId), () => ({ ...accountPolicy, universalId }))
 }
+

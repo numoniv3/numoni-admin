@@ -1,7 +1,7 @@
 import { NUMONI_ENDPOINTS } from './endpoints'
 import * as fx from './mocks/rewards'
 import { apiGet, apiSend, cast } from './request'
-import type { AllCampaignsViewDataDto, AllEnumsCatalogDto, CampaignBudgetResponseDto, CampaignEvaluationResponseDto, CampaignGuardrailResponseDto, CampaignLedgerResponseDto, CampaignResponseDto, CouponSweepResultDto, DeleteRewardTemplateResultDto, EngagementSweepResultDto, EscrowAuditResultDto, OptInResponseDto, ProgressArchivalResultDto, QueueStatusResponseDto, QueueSweepResultDto, RaffleDrawResultDto, ReplayOutboxResultDto, RewardAddCampaignRewardBody, RewardApiResponseDto, RewardCreateCampaignBody, RewardCreateRewardTemplateBody, RewardEvaluateCampaignsBody, RewardGetCampaignChannelsResult, RewardGetCampaignStatusesResult, RewardGetEventKindsResult, RewardGetFundingSourcesResult, RewardGetGamificationTriggersResult, RewardGetGiftCategoriesResult, RewardGetKycTiersResult, RewardGetPrizeTypesResult, RewardGetRewardDirectionsResult, RewardGetRewardRuleTypesResult, RewardGetWizardStepsResult, RewardLinkRewardTemplateBody, RewardListCampaignRewardsResult, RewardListCampaignsParams, RewardListRewardTemplatesParams, RewardListRewardTemplatesResult, RewardOptInBody, RewardOverrideCampaignBody, RewardReplayOutboxBody, RewardResponseDto, RewardReversalResponseDto, RewardReverseEvaluationBody, RewardSetCampaignAudienceBody, RewardSetCampaignBudgetBody, RewardSetCampaignRewardsBody, RewardSyncRewardTemplateBody, RewardTemplateResponseDto, RewardUpdateGuardrailsBody, UpdateRewardDto, UpdateRewardTemplateDto } from './types/rewards'
+import type { AllCampaignsViewDataDto, AllEnumsCatalogDto, CampaignBudgetResponseDto, CampaignEvaluationResponseDto, CampaignGuardrailResponseDto, CampaignLedgerResponseDto, CampaignResponseDto, CampaignStatsDto, CouponLookupResponseDto, CouponSweepResultDto, CustomerPointsEarnedResponseDto, CustomerProgressResponseDto, CustomerRewardHistoryResponseDto, DeleteRewardTemplateResultDto, EngagementSweepResultDto, EscrowAuditResultDto, EventFeedResponseDto, FulfilPrizeResponseDto, MerchantBalanceDto, OffersResponseDto, OptInResponseDto, OutstandingPrizesResponseDto, ProgressArchivalResultDto, QueueStatusResponseDto, QueueSweepResultDto, RaffleDrawResultDto, ReplayOutboxResultDto, RewardAddCampaignRewardBody, RewardApiResponseDto, RewardApproveBudgetBody, RewardCreateCampaignBody, RewardCreateRewardTemplateBody, RewardEvaluateCampaignsBody, RewardFulfilPrizeBody, RewardGetCampaignChannelsResult, RewardGetCampaignStatusesResult, RewardGetEventKindsResult, RewardGetFundingSourcesResult, RewardGetGamificationTriggersResult, RewardGetGiftCategoriesResult, RewardGetKycTiersResult, RewardGetPrizeTypesResult, RewardGetRewardDirectionsResult, RewardGetRewardRuleTypesResult, RewardGetWizardStepsResult, RewardLinkRewardTemplateBody, RewardListCampaignRewardsResult, RewardListCampaignsParams, RewardListCustomerRewardsParams, RewardListEventsParams, RewardListOutstandingPrizesParams, RewardListRewardTemplatesParams, RewardListRewardTemplatesResult, RewardListWebhookDeliveriesParams, RewardOptInBody, RewardOverrideCampaignBody, RewardRejectBudgetBody, RewardReplayOutboxBody, RewardResponseDto, RewardReversalResponseDto, RewardReverseEvaluationBody, RewardSetCampaignAudienceBody, RewardSetCampaignBudgetBody, RewardSetCampaignRewardsBody, RewardSetWebhookBody, RewardSyncRewardTemplateBody, RewardTemplateResponseDto, RewardUpdateCampaignBody, RewardUpdateGuardrailsBody, RewardUpdateWebhookBody, TransactionReconciliationDto, UpdateRewardDto, UpdateRewardTemplateDto, WebhookConfigResponseDto, WebhookDeletedResponseDto, WebhookDeliveriesResponseDto, WebhookDeliveryDto, WebhookEventQueuedResponseDto } from './types/rewards'
 
 /*
  * Reward MS through the Gateway (`/rewards/*`). Exported from the barrel as
@@ -130,7 +130,7 @@ export function createCampaign(body: RewardCreateCampaignBody): Promise<Campaign
 
 /**
  * All Campaigns View with Summary KPIs
- * Returns filtered campaigns for the merchant (or all for Admin) along with aggregated KPI totals (total allocated, spent, remaining budgets, redemptions count).
+ * Returns filtered campaigns for the merchant (or all for Admin) along with aggregated KPI totals (total allocated, spent, remaining budgets, redemptions count). Optional paging: `limit` (1–100) + `offset`; without `limit` every match is returned.
  * @endpoint GET /rewards/campaigns
  */
 export function listCampaigns(params: RewardListCampaignsParams = {}): Promise<AllCampaignsViewDataDto> {
@@ -277,6 +277,232 @@ export function stopCampaign(campaignId: string): Promise<CampaignResponseDto> {
  */
 export function getCampaign(campaignId: string): Promise<CampaignResponseDto> {
   return apiGet<CampaignResponseDto>(E.campaign(campaignId), () => fx.campaignResponse)
+}
+
+/** `merchantId` is honoured for Platform Admins only; merchants always read their own data. */
+const asMerchant = (merchantId?: string) => (merchantId ? { merchantId } : undefined)
+
+/**
+ * Update campaign name, description or dates
+ * Name and description any time; startDate only before the campaign starts (400 START_DATE_LOCKED); endDate not in the past, before the start (400 INVALID_DATES) or after the campaign ended (400 CAMPAIGN_ENDED).
+ * @endpoint PATCH /rewards/campaigns/{campaignId}
+ */
+export function updateCampaign(campaignId: string, body: RewardUpdateCampaignBody): Promise<CampaignResponseDto> {
+  return apiSend('PATCH', E.campaign(campaignId), body, cast<CampaignResponseDto>, () => ({ ...fx.campaignResponse, ...body }))
+}
+
+/**
+ * Cancel a campaign that never ran
+ * DRAFT, SCHEDULED, or PENDING_APPROVAL before it ever started: status becomes CANCELLED and any locked budget returns to the wallet. Otherwise 400 CANNOT_CANCEL — stop running campaigns instead.
+ * @endpoint POST /rewards/campaigns/{campaignId}/cancel
+ */
+export function cancelCampaign(campaignId: string): Promise<CampaignResponseDto> {
+  return apiSend('POST', E.campaignCancel(campaignId), undefined, cast<CampaignResponseDto>, () => ({ ...fx.campaignResponse, status: 'CANCELLED' }))
+}
+
+/**
+ * Campaign statistics
+ * Purchases evaluated, rewards issued and reversed, unique rewarded customers, points issued / reversed / net, budget and undelivered prizes by type.
+ * @endpoint GET /rewards/campaigns/{campaignId}/stats
+ */
+export function getCampaignStats(campaignId: string): Promise<CampaignStatsDto> {
+  return apiGet<CampaignStatsDto>(E.campaignStats(campaignId), () => fx.campaignStats)
+}
+
+/**
+ * Your points: free and locked in campaigns
+ * Free points in the merchant wallet and the points locked per campaign, as scale-6 decimal strings. 503 WALLET_UNAVAILABLE when the wallet service is down.
+ * @endpoint GET /rewards/balance
+ */
+export function getBalance(merchantId?: string): Promise<MerchantBalanceDto> {
+  return apiGet<MerchantBalanceDto>(E.balance, () => fx.merchantBalance, asMerchant(merchantId))
+}
+
+/**
+ * Check a coupon at checkout
+ * Only coupons this merchant issued. `state` VALID means honour it, then fulfil the issuance. Unknown codes are 404 COUPON_NOT_FOUND.
+ * @endpoint GET /rewards/coupons/{code}
+ */
+export function getCoupon(code: string, merchantId?: string): Promise<CouponLookupResponseDto> {
+  return apiGet<CouponLookupResponseDto>(E.coupon(code), () => ({ ...fx.couponLookupResponse, code }), asMerchant(merchantId))
+}
+
+/**
+ * Prizes won but not yet delivered
+ * Coupons, gifts and raffle wins (winners only) still MINTED and not fulfilled, oldest first.
+ * @endpoint GET /rewards/issuances/outstanding
+ */
+export function listOutstandingPrizes(params: RewardListOutstandingPrizesParams = {}): Promise<OutstandingPrizesResponseDto> {
+  return apiGet<OutstandingPrizesResponseDto>(E.outstandingPrizes, () => fx.outstandingPrizesResponse, { ...params })
+}
+
+/**
+ * Mark a non-points prize delivered
+ * Idempotent: a repeat returns the first fulfilment with `alreadyFulfilled: true`. 400 POINTS_ARE_AUTOMATIC / COUPON_EXPIRED / NOT_A_WINNER; 409 REWARD_REVERSED / PRIZE_CHANGED.
+ * @endpoint POST /rewards/issuances/{reference}/fulfil
+ */
+export function fulfilPrize(reference: string, body: RewardFulfilPrizeBody = {}): Promise<FulfilPrizeResponseDto> {
+  return apiSend('POST', E.fulfilPrize(reference), body, cast<FulfilPrizeResponseDto>, () => ({ ...fx.fulfilPrizeResponse, issuanceReference: reference, note: body.note ?? null }))
+}
+
+/**
+ * Reconcile one purchase
+ * Whether the purchase was received for this merchant and the rewards it produced. Unknown (or another merchant's) transaction is 404 TRANSACTION_NOT_FOUND.
+ * @endpoint GET /rewards/evaluations/by-transaction/{transactionRef}
+ */
+export function getTransactionReconciliation(transactionRef: string, merchantId?: string): Promise<TransactionReconciliationDto> {
+  return apiGet<TransactionReconciliationDto>(E.evaluationByTransaction(transactionRef), () => ({ ...fx.transactionReconciliation, transactionRef }), asMerchant(merchantId))
+}
+
+/**
+ * Your events, oldest first
+ * The merchant's events from the last 30 days (the bodies webhook deliveries carry). Page with `nextAfter` while `hasMore`.
+ * @endpoint GET /rewards/events
+ */
+export function listEvents(params: RewardListEventsParams = {}): Promise<EventFeedResponseDto> {
+  return apiGet<EventFeedResponseDto>(E.events, () => fx.eventFeedResponse, { ...params })
+}
+
+/**
+ * The merchant's active offers
+ * Live campaigns and their active rewards: rule thresholds and prize details only — never budgets or spend.
+ * @endpoint GET /rewards/offers
+ */
+export function getOffers(merchantId?: string): Promise<OffersResponseDto> {
+  return apiGet<OffersResponseDto>(E.offers, () => fx.offersResponse, asMerchant(merchantId))
+}
+
+/**
+ * Points a customer earned from this merchant
+ * Points issued minus points taken back by refunds — not the customer's wallet balance.
+ * @endpoint GET /rewards/merchant-customers/{customerUniversalId}/points-earned
+ */
+export function getCustomerPointsEarned(customerUniversalId: string, merchantId?: string): Promise<CustomerPointsEarnedResponseDto> {
+  return apiGet<CustomerPointsEarnedResponseDto>(E.customerPointsEarned(customerUniversalId), () => ({ ...fx.customerPointsEarnedResponse, customerUniversalId }), asMerchant(merchantId))
+}
+
+/**
+ * A customer's progress toward this merchant's rewards
+ * Per live campaign and reward, e.g. 3 of 5 purchases or ₦12,000 of ₦25,000, and times already won.
+ * @endpoint GET /rewards/merchant-customers/{customerUniversalId}/progress
+ */
+export function getCustomerProgress(customerUniversalId: string, merchantId?: string): Promise<CustomerProgressResponseDto> {
+  return apiGet<CustomerProgressResponseDto>(E.customerProgress(customerUniversalId), () => ({ ...fx.customerProgressResponse, customerUniversalId }), asMerchant(merchantId))
+}
+
+/**
+ * A customer's reward history with this merchant
+ * Issued and reversed rewards, newest first, with coupon codes, gift details, raffle results and delivery state.
+ * @endpoint GET /rewards/merchant-customers/{customerUniversalId}/rewards
+ */
+export function listCustomerRewards(customerUniversalId: string, params: RewardListCustomerRewardsParams = {}): Promise<CustomerRewardHistoryResponseDto> {
+  return apiGet<CustomerRewardHistoryResponseDto>(E.customerRewards(customerUniversalId), () => ({ ...fx.customerRewardHistoryResponse, customerUniversalId }), { ...params })
+}
+
+/**
+ * Your webhook endpoint
+ * `configured: false` when no URL is set. The secret is never returned here; `availableEventTypes` lists what can be subscribed to.
+ * @endpoint GET /rewards/webhook
+ */
+export function getWebhook(merchantId?: string): Promise<WebhookConfigResponseDto> {
+  return apiGet<WebhookConfigResponseDto>(E.webhook, () => fx.webhookConfigResponse, asMerchant(merchantId))
+}
+
+/**
+ * Set your webhook URL (one per merchant)
+ * The first call creates the signing secret and returns it once in `secret`; later calls keep it. HTTPS, public addresses only (400 WEBHOOK_URL_INVALID).
+ * @endpoint PUT /rewards/webhook
+ */
+export function setWebhook(body: RewardSetWebhookBody): Promise<WebhookConfigResponseDto> {
+  return apiSend('PUT', E.webhook, body, cast<WebhookConfigResponseDto>, () => ({ ...fx.webhookConfigResponse, url: body.url, secret: `whsec_${crypto.randomUUID().replace(/-/g, '')}` }))
+}
+
+/**
+ * Pause, filter or set callback domains
+ * `enabled: false` holds deliveries until re-enabled; `eventTypes` limits what is sent (empty = all); `callbackDomains` like `api.example.com` or `*.example.com` (400 CALLBACK_DOMAIN_INVALID).
+ * @endpoint PATCH /rewards/webhook
+ */
+export function updateWebhook(body: RewardUpdateWebhookBody): Promise<WebhookConfigResponseDto> {
+  return apiSend('PATCH', E.webhook, body, cast<WebhookConfigResponseDto>, () => ({ ...fx.webhookConfigResponse, ...body }))
+}
+
+/**
+ * Remove your webhook
+ * Removes the URL, signing secret and callback domains; the delivery log and event feed are kept.
+ * @endpoint DELETE /rewards/webhook
+ */
+export function deleteWebhook(): Promise<WebhookDeletedResponseDto> {
+  return apiSend('DELETE', E.webhook, undefined, cast<WebhookDeletedResponseDto>, () => fx.webhookDeletedResponse)
+}
+
+/**
+ * Rotate the signing secret
+ * Returns the new secret once. For 24 h deliveries are signed with both the new and the previous secret.
+ * @endpoint POST /rewards/webhook/rotate-secret
+ */
+export function rotateWebhookSecret(): Promise<WebhookConfigResponseDto> {
+  return apiSend('POST', E.webhookRotateSecret, undefined, cast<WebhookConfigResponseDto>, () => ({ ...fx.webhookConfigResponse, secret: `whsec_${crypto.randomUUID().replace(/-/g, '')}` }))
+}
+
+/**
+ * Send a webhook.test event to your endpoint
+ * @endpoint POST /rewards/webhook/test
+ */
+export function testWebhook(): Promise<WebhookEventQueuedResponseDto> {
+  return apiSend('POST', E.webhookTest, undefined, cast<WebhookEventQueuedResponseDto>, () => fx.webhookEventQueuedResponse)
+}
+
+/**
+ * Delivery log
+ * Newest first: status, attempts, last HTTP status and error per event.
+ * @endpoint GET /rewards/webhook/deliveries
+ */
+export function listWebhookDeliveries(params: RewardListWebhookDeliveriesParams = {}): Promise<WebhookDeliveriesResponseDto> {
+  return apiGet<WebhookDeliveriesResponseDto>(E.webhookDeliveries, () => fx.webhookDeliveriesResponse, { ...params })
+}
+
+/**
+ * One delivery, with the exact body sent
+ * @endpoint GET /rewards/webhook/deliveries/{eventId}
+ */
+export function getWebhookDelivery(eventId: string): Promise<WebhookDeliveryDto> {
+  return apiGet<WebhookDeliveryDto>(E.webhookDelivery(eventId), () => ({ ...fx.webhookDelivery, eventId }))
+}
+
+/**
+ * Resend one event
+ * Any status, including DELIVERED: same event id, fresh signature, full 24 h retry schedule.
+ * @endpoint POST /rewards/webhook/deliveries/{eventId}/resend
+ */
+export function resendWebhookDelivery(eventId: string): Promise<WebhookDeliveryDto> {
+  return apiSend('POST', E.webhookResend(eventId), undefined, cast<WebhookDeliveryDto>, () => ({ ...fx.webhookDelivery, eventId, status: 'PENDING' }))
+}
+
+/**
+ * Campaigns waiting for budget approval (Admin only)
+ * Oldest first.
+ * @endpoint GET /rewards/admin/campaigns/pending-approval
+ */
+export function listPendingApproval(): Promise<CampaignResponseDto[]> {
+  return apiGet<CampaignResponseDto[]>(E.adminPendingApproval, () => [fx.pendingApprovalCampaign])
+}
+
+/**
+ * Approve a pending campaign budget (Admin only)
+ * The campaign returns to the status it had before. 400 NOT_PENDING_APPROVAL; 409 when the merchant changed the budget during review.
+ * @endpoint POST /rewards/admin/campaigns/{campaignId}/approve-budget
+ */
+export function approveBudget(campaignId: string, body: RewardApproveBudgetBody = {}): Promise<CampaignResponseDto> {
+  return apiSend('POST', E.adminApproveBudget(campaignId), body, cast<CampaignResponseDto>, () => ({ ...fx.pendingApprovalCampaign, status: 'DRAFT', approvalStatus: 'APPROVED', approvalNote: body.note ?? null }))
+}
+
+/**
+ * Reject a pending campaign budget (Admin only)
+ * Rolls the budget back to the last approved amount and returns the difference to the merchant wallet. `reason` is required.
+ * @endpoint POST /rewards/admin/campaigns/{campaignId}/reject-budget
+ */
+export function rejectBudget(campaignId: string, body: RewardRejectBudgetBody): Promise<CampaignResponseDto> {
+  return apiSend('POST', E.adminRejectBudget(campaignId), body, cast<CampaignResponseDto>, () => ({ ...fx.pendingApprovalCampaign, status: 'DRAFT', approvalStatus: 'REJECTED', approvalNote: body.reason }))
 }
 
 /**

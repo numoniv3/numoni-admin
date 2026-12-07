@@ -46,17 +46,22 @@ with `{param}` for path parameters:
 |---|---|---|
 | Workspaces | `admin/overview`, `merchant/workspace`, `merchant/analytics`, `brand/workspace`, `enterprise/workspace`, `reseller/workspace`, `till/workspace`, `consumer/account`, `brand-app/account` | each console's seed / overview |
 | Profiles | `GET profiles/{id}`, `PATCH profiles/{id}/user`, `PATCH profiles/{id}/merchant` | business profile cards; consumer & brand-app edit profile + profile quests |
-| API keys | `GET credentials/enterprise/{id}`, `POST …/rotate` | Enterprise → Widget & API |
+| Fintech Developer | `GET fintech/developer` (one read for all five panels), `GET/POST oauth/clients/{universalId}[/rotate]`, `GET/PUT/POST fintech/ip-whitelist`, `DELETE …/{ip}`, `PUT fintech/notifications/delivery`, `POST fintech/notifications/rotate`, `GET fintech/notifications[/{pathToken}]`, `GET oauth/scopes` | Enterprise → Developer (`developer/DeveloperSection`): OAuth2 (rotate with name + scopes), Callbacks, Docs, IP whitelisting, Notification URL (+ live check). Secrets only in rotate results, shown once |
+| Fintech customers | `GET fintech/customers[/{id}]`, `PATCH …/memberships/{appId}`, `POST fintech/consumers`, `GET fintech/consumers/{id}[/kyc, /wallet, /wallet/transactions]`, `POST fintech/points/issue`, `GET fintech/campaigns`, `GET fintech/rewards/issuances`, `…/events` | Enterprise → Customers (`customers/CustomersPage`): list + filters, customer sheet (memberships suspend/close/re-activate, KYC, wallet, recent points), add customer, issue points, points issued, reward events (`ms/api/useFintech.ts`) |
+| API keys | `GET/POST api-keys`, `PATCH api-keys/{reference}`, `POST …/revoke`, `…/rotate`, `GET api-keys/audit` | client + hooks only — keys are no longer accepted on public machine APIs (fintech servers use OAuth2) |
+| Sub-admin permissions | `GET/PUT sub-admins/{universalId}/permissions` | hooks only (`useSubAdminPermissionsQuery`, `useSetSubAdminPermissions`) — the team list has no real ids yet |
 | Team | `POST journey/sub-admin` | merchant & org team invites |
 | Uploads | `POST media/upload` | KYC Tier 3 documents |
 | Policies | `POST policies/sync` | after sign-in reaches the dashboard, and after a KYC change (`session-effects.ts`) |
+| Policies (admin) | `GET policies`, `POST policies/{id}/broadcast` | Control Tower (`usePoliciesQuery`, `useBroadcastPolicy`) |
+| Linked apps | `GET linked-apps`, `POST linked-apps/{merchantUniversalId}/unlink` | consumer Profile → Linked apps; brand app Profile → Linked apps (`useLinkedAppsQuery`, `useUnlinkApp`) |
 | Admin | `admin/admins`, `admin/invite`, `admin/users`, `admin/users/{id}`, `…/status`, `…/limits` | Admins & Roles, Accounts |
 | Wallet MS / Point MS | `wallet/*`, `points/*` | wallet screens, Treasury |
-| Reward MS | `rewards/*` (40) | merchant/brand/enterprise Rewards + Campaigns (wizard, budget, launch, pause/resume/stop, ledger); admin Reward Engine (campaigns across merchants, override, raffle, guardrails, queues & sweeps, lookups) |
+| Reward MS | `rewards/*` | merchant/brand/enterprise Rewards + Campaigns (wizard, edit details `PATCH campaigns/{id}`, budget → `PENDING_APPROVAL`, launch, pause/resume/stop, cancel, stats, points balance, ledger); admin Reward Engine (campaigns across merchants, budget approvals, override, raffle, guardrails, queues & sweeps, lookups); Enterprise webhook (config, rotate secret, test, deliveries, resend). Hooks only: prizes to hand over + fulfil, coupon check, `evaluations/by-transaction`, `rewards/events`, `offers`, `merchant-customers/*` |
 | Card MS | `card/*` (20) | merchant/brand/enterprise/reseller Reward Cards (mint, give, load, unlock + charge, reverse, suspend, ledger); consumer & brand app cards (my cards, activate); till redemption by card number |
 | Compliance MS | `compliance/*` (46) | business KYC on every console’s Compliance page (info, survey, owners, directors + liveness, documents, submit); consumer Profile → identity verification; admin KYC & Compliance (queues, user file, documents, AML, review, sanctions, reports) |
 | Create-App MS | `create-app/*` (20 of 22) | merchant & enterprise White-label Apps (create, edit, submit, keys, transactions, drive); admin approvals |
-| Marketplace MS | `marketplace/*` (132) | merchant Online Store (stores, products, orders, customers, reviews, settings, subscription); consumer Commerce & brand app Shop (discover, store pages, cart, checkout, orders, wishlist, reviews, report); admin Marketplace (dashboard, sales, stores, owners, reports, finance, banners, taxonomy, settings, audit) |
+| Marketplace MS | `marketplace/*` (133) | merchant Online Store (stores, products, orders, customers, reviews, settings, subscription); consumer Commerce & brand app Shop (discover, store pages, cart, checkout, orders, wishlist, reviews, report); admin Marketplace (dashboard, sales, stores, owners, reports, finance, banners, taxonomy, settings, audit) |
 
 The microservice modules (`rewards`, `card`, `compliance`, `create-app`,
 `marketplace*`) are generated from the spec's schemas: `types/<mod>.ts` holds the
@@ -65,7 +70,7 @@ DTOs, `mocks/<mod>.ts` fixtures built from the spec's examples, and
 (`rewardsApi.startCampaign(id)`). Their screens live in `src/modules/ms` — the same
 files in every app; each app’s routes pick the screens its users need. Not wired on
 purpose: `rewards/campaigns/evaluate` + `…/reverse` (checkout services only) and
-`create-app/apps/special/*` (partner API key). Where the spec leaves a response untyped
+`create-app/apps/special/*` (partner API key), `/partner/v1/*` and `/partner/docs` (disabled, 410), `POST oauth/token` (the fintech's servers only), `journey/apps/*` (back in the spec, not used by any screen), `/internal/*` and `wallet/internal/*` (service only), the deprecated `journey/kyc/tier1`, `journey/kyc/upgrade` and `credentials/enterprise/*` (replaced by `api-keys`; `credentials/enterprise/verify` answers 410), and ops/service plumbing (`admin/bootstrap`, `subscribers`, `opt-in`, `access-map`). Where the spec leaves a response untyped
 (all of Compliance and Create-App, most Marketplace reads) the function returns
 `unknown` — parse it with `parse.ts` where a screen reads it.
 
@@ -113,6 +118,10 @@ Sign-in follows the Gateway's `Authentication - Journey` contract
 decides the next screen (`OTP`/`LOGIN_OTP` → `NAME` → `PIN` / `PROFILE` →
 `DASHBOARD`).
 
+The login code always goes by SMS. Signing in with an email sends it to the
+phone number on that account; an account with no phone number can't get a code
+and is told to contact support.
+
 ```
 src/lib/auth/
   types.ts  personas.ts  claims.ts  phone.ts   shared by browser and server
@@ -123,7 +132,8 @@ src/lib/auth/
   server/session.ts runAuthAction / readSession / respond (sets the cookie)
 src/app/api/auth/[action]/route.ts   POST signup | signup-otp | verify | login |
                                      profile-customer | profile-business | pin |
-                                     pin-verify | lock | kyc-tier2 | kyc-tier3
+                                     pin-verify | lock | kyc-tier2 | kyc-tier3 |
+                                     kyc-compliance-result
 src/app/api/auth/session/route.ts    GET (→ /journey/me) · DELETE (sign out)
 src/store/use-session-store.ts       { user, nextStep, accessToken } for every app
 src/modules/auth/                    useAuthFlow, DashboardAuthGate, sign-in screens

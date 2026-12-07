@@ -8,6 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { CampaignResponseDto, EnumOptionDto, SetCampaignBudgetDto } from '@/lib/api/numoni/types/rewards'
 import { fmtNaira } from '@/lib/format'
 import { useSetCampaignBudget } from '@/modules/ms/api/useCampaignQueries'
+import { ApprovalNotice } from './ApprovalNotice'
+import { PointsBalanceLine } from './PointsBalanceLine'
 
 interface BudgetStepProps {
   campaign: CampaignResponseDto
@@ -41,6 +43,8 @@ export function BudgetStep({ campaign: c, fundingSources, onDone }: BudgetStepPr
 
   return (
     <div className="space-y-3.5">
+      <ApprovalNotice campaign={c} />
+      <PointsBalanceLine />
       <div className="grid grid-cols-4 gap-2">
         {stats.map(([k, v]) => (
           <div key={k} className="rounded-xl border p-2.5">
@@ -72,6 +76,7 @@ export function BudgetStep({ campaign: c, fundingSources, onDone }: BudgetStepPr
       </div>
       <p className="text-[11px] text-muted-foreground">
         Raising the total tops up escrow from the funding source; lowering it releases the difference.
+        Budgets above the platform limit are locked but wait for nuMoni approval before the campaign can run — that includes raising a running campaign above its approved amount.
         {paysPoints ? ' Points rewards draw from this budget, so it must be above ₦0 to launch.' : ''}
       </p>
       <Button onClick={submit} disabled={save.isPending} className="w-full h-11 rounded-full bg-brand text-black font-bold hover:bg-brand/90">

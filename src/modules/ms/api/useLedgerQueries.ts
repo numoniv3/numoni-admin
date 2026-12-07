@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { getAccountPolicy, getJourneyState } from '@/lib/api/numoni/admin.api'
+import { broadcastPolicy, getAccountPolicy, getJourneyState, listPolicies } from '@/lib/api/numoni/admin.api'
 import { apiErrorMessage } from '@/lib/api/numoni/errors'
 import {
   exportPointJournalCsv, getPointBalancesVsBooks, getPointPools, getPointReconciliation, listMints, listPointJournal, mintPoints, runPointReconciliation, setPoolsFrozen,
@@ -29,6 +29,23 @@ export const useAccountPolicyQuery = (universalId: string) =>
 
 export const useJourneyStateQuery = (universalId: string) =>
   useSuspenseQuery({ queryKey: A.journey(universalId), queryFn: () => getJourneyState(universalId) })
+
+/** Every policy the Gateway has cached. */
+export const usePoliciesQuery = () => useSuspenseQuery({ queryKey: A.policies(), queryFn: listPolicies })
+
+/** Re-sends an account's stored policy to every microservice. */
+export function useBroadcastPolicy() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: broadcastPolicy,
+    onSuccess: (_, universalId) => {
+      void queryClient.invalidateQueries({ queryKey: A.policy(universalId) })
+      void queryClient.invalidateQueries({ queryKey: A.policies() })
+      toast.success('Policy re-broadcast to every service')
+    },
+    onError: (e) => toast.error('Couldn’t broadcast the policy', { description: apiErrorMessage(e) }),
+  })
+}
 
 // ── Wallet MS ────────────────────────────────────────────────────────────────
 

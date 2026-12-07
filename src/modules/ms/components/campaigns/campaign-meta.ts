@@ -5,7 +5,7 @@ export type CampaignStatus = CampaignResponseDto['status']
 export type WizardStep = CampaignResponseDto['wizardStep']
 
 export const STATUS_TONE: Record<CampaignStatus, 'green' | 'sky' | 'neutral' | 'orange' | 'purple' | 'red'> = {
-  ACTIVE: 'green', SCHEDULED: 'sky', DRAFT: 'neutral', PAUSED: 'orange', COMPLETED: 'purple', CANCELLED: 'red',
+  ACTIVE: 'green', SCHEDULED: 'sky', DRAFT: 'neutral', PAUSED: 'orange', PENDING_APPROVAL: 'orange', COMPLETED: 'purple', CANCELLED: 'red',
 }
 
 /** The wizard's steps, in order. `done` is the `wizardStep` a campaign reports once the step is complete. */
@@ -25,13 +25,28 @@ export const nextStepIndex = (c?: Pick<CampaignResponseDto, 'wizardStep'>) => Ma
 
 export const isClosed = (s: CampaignStatus) => s === 'COMPLETED' || s === 'CANCELLED'
 
-/** Lifecycle actions that apply in each status. */
-export function actionsFor(s: CampaignStatus): CampaignAction[] {
-  if (s === 'ACTIVE') return ['pause', 'stop']
-  if (s === 'PAUSED') return ['resume', 'stop']
-  if (s === 'SCHEDULED') return ['stop']
-  if (s === 'DRAFT') return ['stop']
+/**
+ * Lifecycle actions that apply to a campaign. Cancel is for campaigns that
+ * never ran (draft, scheduled, or waiting for approval before starting);
+ * stop ends one that has run. While a budget waits for approval, start,
+ * pause and resume are refused (400 PENDING_APPROVAL).
+ */
+export function actionsFor(c: Pick<CampaignResponseDto, 'status' | 'startedAt'>): CampaignAction[] {
+  if (c.status === 'ACTIVE') return ['pause', 'stop']
+  if (c.status === 'PAUSED') return ['resume', 'stop']
+  if (c.status === 'SCHEDULED' || c.status === 'DRAFT') return ['cancel']
+  if (c.status === 'PENDING_APPROVAL') return c.startedAt ? ['stop'] : ['cancel']
   return []
+}
+
+/** One line on where a budget approval stands, or null when there's nothing to say. */
+export function approvalLine(c: Pick<CampaignResponseDto, 'status' | 'approvalStatus' | 'approvalNote'>): { tone: 'wait' | 'ok' | 'bad'; text: string } | null {
+  if (c.status === 'PENDING_APPROVAL' || c.approvalStatus === 'PENDING') {
+    return { tone: 'wait', text: 'This budget is waiting for nuMoni approval. The points are locked; the campaign can’t start, pause or resume until it’s decided.' }
+  }
+  if (c.approvalStatus === 'REJECTED') return { tone: 'bad', text: `Budget rejected${c.approvalNote ? `: ${c.approvalNote}` : ''}. It went back to the last approved amount and the difference returned to your wallet.` }
+  if (c.approvalStatus === 'APPROVED' && c.approvalNote) return { tone: 'ok', text: `Budget approved: ${c.approvalNote}` }
+  return null
 }
 
 export const titleCase = (v: string) => v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, ' ')

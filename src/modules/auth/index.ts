@@ -12,8 +12,13 @@ export { saveLockPreferences } from './lib/lock-preferences'
 export { DocumentInput } from './components/shared/DocumentInput'
 export { useKycUpgrade, type Tier2Identity, type Tier3Documents } from './lib/use-kyc-upgrade'
 export {
-  useAccountProfilesQuery, useApiCredentialsQuery, useCreateSubAdmin, useMyPolicyQuery, useRotateCredentials, useUniversalId,
+  useAccountProfilesQuery, useApiKeyAuditQuery, useApiKeysQuery, useCreateApiKey, useCreateSubAdmin, useLinkedAppsQuery, useMyPolicyQuery,
+  useRevokeApiKey, useRotateApiKey, useSetSubAdminPermissions, useSubAdminPermissionsQuery, useUniversalId, useUnlinkApp, useUpdateApiKey,
   useUpdateBusinessProfile, useUpdateUserProfile,
 } from './api/useAccountQueries'
+export {
+  useAddIp, useDeveloperQuery, useIpWhitelistQuery, useNotificationChannelQuery, useOAuthClientsQuery, useOAuthScopesQuery, useProbeNotificationUrl,
+  useRemoveIp, useReplaceIpWhitelist, useRotateNotifications, useRotateOAuthClient, useSetDeliveryUrl,
+} from './api/useDeveloperQueries'
 export { BusinessKycSheet, type TierUnlock } from './components/kyc/BusinessKycSheet'
 export { useBusinessProfileForm, type BusinessProfileField } from './lib/use-business-profile-form'

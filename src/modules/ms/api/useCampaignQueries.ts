@@ -4,11 +4,11 @@ import { toast } from 'sonner'
 import { apiErrorMessage } from '@/lib/api/numoni/errors'
 import { numoniKeys } from '@/lib/api/numoni/query-keys'
 import {
-  createCampaign, deleteCampaignReward, getCampaign, getCampaignLedger, linkRewardTemplate, listCampaignRewards, pauseCampaign, resumeCampaign,
-  setCampaignAudience, setCampaignBudget, startCampaign, stopCampaign, syncRewardTemplate, updateCampaignReward,
+  cancelCampaign, createCampaign, deleteCampaignReward, getBalance, getCampaign, getCampaignLedger, getCampaignStats, linkRewardTemplate, listCampaignRewards,
+  pauseCampaign, resumeCampaign, setCampaignAudience, setCampaignBudget, startCampaign, stopCampaign, syncRewardTemplate, updateCampaign, updateCampaignReward,
 } from '@/lib/api/numoni/rewards.api'
 import type {
-  CampaignResponseDto, RewardTemplateOverridesDto, SetAudienceChannelsDto, SetCampaignBudgetDto, SetupCampaignDto,
+  CampaignResponseDto, RewardTemplateOverridesDto, SetAudienceChannelsDto, SetCampaignBudgetDto, SetupCampaignDto, UpdateCampaignDto,
 } from '@/lib/api/numoni/types/rewards'
 import { ensureRewardsOptIn, useSessionUser } from './ms-opt-in'
 
@@ -48,6 +48,14 @@ export const useCampaignRewardsQuery = (campaignId: string) =>
 export const useCampaignLedgerQuery = (campaignId: string, enabled: boolean) =>
   useQuery({ queryKey: K.getCampaignLedger(campaignId), queryFn: () => getCampaignLedger(campaignId), enabled })
 
+/** Purchases evaluated, rewards issued / reversed, unique customers, points and undelivered prizes. */
+export const useCampaignStatsQuery = (campaignId: string, enabled = true) =>
+  useQuery({ queryKey: K.getCampaignStats(campaignId), queryFn: () => getCampaignStats(campaignId), enabled })
+
+/** Free points in the merchant wallet and points locked per campaign. 503 `WALLET_UNAVAILABLE` when the wallet is down. */
+export const useRewardsBalanceQuery = () =>
+  useQuery({ queryKey: K.getBalance(), queryFn: () => getBalance(), retry: false })
+
 // ── wizard ───────────────────────────────────────────────────────────────────
 
 /** Step 1 — creates a DRAFT campaign. */
@@ -61,6 +69,16 @@ export function useCreateCampaign() {
     },
     onSuccess: (c) => { refresh(); toast.success('Campaign created', { description: `${c.name} · ${c.reference}` }) },
     onError: fail('Couldn’t create the campaign'),
+  })
+}
+
+/** Step 1, afterwards — name and description any time; dates within the rules the Reward MS enforces. */
+export function useUpdateCampaign() {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: ({ campaignId, body }: { campaignId: string; body: UpdateCampaignDto }) => updateCampaign(campaignId, body),
+    onSuccess: () => { refresh(); toast.success('Campaign updated') },
+    onError: fail('Couldn’t update the campaign'),
   })
 }
 
@@ -123,23 +141,31 @@ export function useSetCampaignBudget() {
   const refresh = useRefresh()
   return useMutation({
     mutationFn: ({ campaignId, body }: { campaignId: string; body: SetCampaignBudgetDto }) => setCampaignBudget(campaignId, body),
-    onSuccess: (b) => { refresh(); toast.success('Budget locked in escrow', { description: `₦${b.totalBudget.toLocaleString()} · ${b.campaignReference}` }) },
+    onSuccess: (b) => {
+      refresh()
+      if (b.status === 'PENDING_APPROVAL' || b.nextStep === 'AWAITING_ADMIN_APPROVAL') {
+        toast.success('Budget sent for approval', { description: `₦${b.totalBudget.toLocaleString()} is above the platform limit — nuMoni will review it before the campaign can run.` })
+      } else {
+        toast.success('Budget locked in escrow', { description: `₦${b.totalBudget.toLocaleString()} · ${b.campaignReference}` })
+      }
+    },
     onError: fail('Couldn’t set the budget'),
   })
 }
 
 // ── lifecycle ────────────────────────────────────────────────────────────────
 
-export type CampaignAction = 'start' | 'pause' | 'resume' | 'stop'
+export type CampaignAction = 'start' | 'pause' | 'resume' | 'stop' | 'cancel'
 
 const ACTIONS: Record<CampaignAction, { run: (id: string) => Promise<CampaignResponseDto>; done: (c: CampaignResponseDto) => string; failed: string }> = {
   start: { run: startCampaign, done: (c) => (c.status === 'SCHEDULED' ? 'Campaign scheduled' : 'Campaign is live'), failed: 'Couldn’t start the campaign' },
   pause: { run: pauseCampaign, done: () => 'Campaign paused', failed: 'Couldn’t pause the campaign' },
   resume: { run: resumeCampaign, done: () => 'Campaign resumed', failed: 'Couldn’t resume the campaign' },
   stop: { run: stopCampaign, done: () => 'Campaign stopped — unspent budget released', failed: 'Couldn’t stop the campaign' },
+  cancel: { run: cancelCampaign, done: () => 'Campaign cancelled — locked budget returned', failed: 'Couldn’t cancel the campaign' },
 }
 
-/** Step 5 (`start`) and pause / resume / stop. */
+/** Step 5 (`start`) and pause / resume / stop / cancel. */
 export function useCampaignAction() {
   const refresh = useRefresh()
   return useMutation({

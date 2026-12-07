@@ -2,7 +2,7 @@ import { NUMONI_ENDPOINTS } from './endpoints'
 import * as fx from './mocks/marketplace-admin'
 import { apiGet, apiSend, cast, identity, toFormData } from './request'
 import type { SendOptions } from './request'
-import type { BulkProductImportResponseDto, HeroBannerResponseDto, MarketplaceAdminAddTaxonomyCategoryBody, MarketplaceAdminAddTaxonomySubcategoriesBody, MarketplaceAdminBlockStoreBody, MarketplaceAdminCreateHeroBannerBody, MarketplaceAdminCreateProductBody, MarketplaceAdminCreateStoreForMerchantBody, MarketplaceAdminGetDashboardParams, MarketplaceAdminGetFinanceAnalyticsParams, MarketplaceAdminGetIndustryTaxonomyParams, MarketplaceAdminGetRecentOrdersParams, MarketplaceAdminGetSalesParams, MarketplaceAdminGetStoreStatsParams, MarketplaceAdminGetTaxonomyParams, MarketplaceAdminImportProductsBody, MarketplaceAdminListAuditLogsParams, MarketplaceAdminListMoneyMovementsParams, MarketplaceAdminListReportsParams, MarketplaceAdminListStoreOwnersParams, MarketplaceAdminListStoresParams, MarketplaceAdminRemoveTaxonomySubcategoriesBody, MarketplaceAdminReplaceIndustryTaxonomyBody, MarketplaceAdminReplaceIndustryTaxonomyFromTriplesBody, MarketplaceAdminReplaceTaxonomyBody, MarketplaceAdminReplaceTaxonomyFromPairsBody, MarketplaceAdminSetStoreIndustriesBody, MarketplaceAdminSetStoreTagsBody, MarketplaceAdminSetSubscriptionAmountBody, MarketplaceAdminUpdateHeroBannerBody, MarketplaceAdminUpdateStoreBody, MarketplaceAdminUpdateStoreCommissionBody, MarketplaceAdminUpdateStorePaymentSettingsBody, MarketplaceAdminUpdateStoreShippingBody, MarketplaceAdminUpdateStoreStatusBody, MarketplaceAdminVerifySubscriptionPaymentBody, ProductResponseDto, StorePaymentSettingsResponseDto, StoreResponseDto, StoreShippingLocationsResponseDto, StoreSubscriptionPaymentAccountResponseDto, VerifyStoreSubscriptionPaymentResponseDto } from './types/marketplace-admin'
+import type { BulkProductImportResponseDto, MarketplaceAdminActivateSubscriptionBody, HeroBannerResponseDto, MarketplaceAdminAddTaxonomyCategoryBody, MarketplaceAdminAddTaxonomySubcategoriesBody, MarketplaceAdminBlockStoreBody, MarketplaceAdminCreateHeroBannerBody, MarketplaceAdminCreateProductBody, MarketplaceAdminCreateStoreForMerchantBody, MarketplaceAdminGetDashboardParams, MarketplaceAdminGetFinanceAnalyticsParams, MarketplaceAdminGetIndustryTaxonomyParams, MarketplaceAdminGetRecentOrdersParams, MarketplaceAdminGetSalesParams, MarketplaceAdminGetStoreStatsParams, MarketplaceAdminGetTaxonomyParams, MarketplaceAdminImportProductsBody, MarketplaceAdminListAuditLogsParams, MarketplaceAdminListMoneyMovementsParams, MarketplaceAdminListReportsParams, MarketplaceAdminListStoreOwnersParams, MarketplaceAdminListStoresParams, MarketplaceAdminRemoveTaxonomySubcategoriesBody, MarketplaceAdminReplaceIndustryTaxonomyBody, MarketplaceAdminReplaceIndustryTaxonomyFromTriplesBody, MarketplaceAdminReplaceTaxonomyBody, MarketplaceAdminReplaceTaxonomyFromPairsBody, MarketplaceAdminSetStoreIndustriesBody, MarketplaceAdminSetStoreTagsBody, MarketplaceAdminSetSubscriptionAmountBody, MarketplaceAdminUpdateHeroBannerBody, MarketplaceAdminUpdateStoreBody, MarketplaceAdminUpdateStoreCommissionBody, MarketplaceAdminUpdateStorePaymentSettingsBody, MarketplaceAdminUpdateStoreShippingBody, MarketplaceAdminUpdateStoreStatusBody, MarketplaceAdminVerifySubscriptionPaymentBody, ProductResponseDto, StorePaymentSettingsResponseDto, StoreResponseDto, StoreShippingLocationsResponseDto, StoreSubscriptionPaymentAccountResponseDto, VerifyStoreSubscriptionPaymentResponseDto } from './types/marketplace-admin'
 
 /*
  * Marketplace MS — platform admin through the Gateway (`/marketplace/*`). Exported from the barrel as
@@ -304,6 +304,15 @@ export function getSubscriptionPaymentAccount(storeId: string): Promise<StoreSub
  */
 export function verifySubscriptionPayment(storeId: string, body: MarketplaceAdminVerifySubscriptionPaymentBody): Promise<VerifyStoreSubscriptionPaymentResponseDto> {
   return apiSend('POST', E.storeSubscriptionVerifyPayment(storeId), body, cast<VerifyStoreSubscriptionPaymentResponseDto>, () => fx.verifyStoreSubscriptionPaymentResponse)
+}
+
+/**
+ * Activate / waive store subscription (admin)
+ * Marks the store paid and ACTIVE without a Payonus payment — for sandbox merchants or ops waivers. Real payments use payment-account + verify-payment.
+ * @endpoint POST /marketplace/admin/stores/{storeId}/subscription/activate
+ */
+export function activateSubscription(storeId: string, body: MarketplaceAdminActivateSubscriptionBody = {}): Promise<void> {
+  return apiSend('POST', E.storeSubscriptionActivate(storeId), body, () => undefined, () => ({}))
 }
 
 /**

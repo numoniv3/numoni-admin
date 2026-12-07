@@ -1,5 +1,5 @@
 /* Fixtures for Reward MS, built from the spec's examples. */
-import type { AllCampaignsViewDataDto, AllEnumsCatalogDto, CampaignBudgetResponseDto, CampaignEvaluationResponseDto, CampaignGuardrailResponseDto, CampaignLedgerResponseDto, CampaignResponseDto, CouponSweepResultDto, DeleteRewardTemplateResultDto, EngagementSweepResultDto, EscrowAuditResultDto, OptInResponseDto, ProgressArchivalResultDto, QueueStatusResponseDto, QueueSweepResultDto, RaffleDrawResultDto, ReplayOutboxResultDto, RewardApiResponseDto, RewardGetCampaignChannelsResult, RewardGetCampaignStatusesResult, RewardGetEventKindsResult, RewardGetFundingSourcesResult, RewardGetGamificationTriggersResult, RewardGetGiftCategoriesResult, RewardGetKycTiersResult, RewardGetPrizeTypesResult, RewardGetRewardDirectionsResult, RewardGetRewardRuleTypesResult, RewardGetWizardStepsResult, RewardListCampaignRewardsResult, RewardListRewardTemplatesResult, RewardResponseDto, RewardReversalResponseDto, RewardTemplateResponseDto } from '../types/rewards'
+import type { AllCampaignsViewDataDto, AllEnumsCatalogDto, CampaignBudgetResponseDto, CampaignEvaluationResponseDto, CampaignGuardrailResponseDto, CampaignLedgerResponseDto, CampaignResponseDto, CampaignStatsDto, CouponLookupResponseDto, CouponSweepResultDto, CustomerPointsEarnedResponseDto, CustomerProgressResponseDto, CustomerRewardHistoryResponseDto, DeleteRewardTemplateResultDto, EngagementSweepResultDto, EscrowAuditResultDto, EventFeedResponseDto, FulfilPrizeResponseDto, MerchantBalanceDto, OffersResponseDto, OptInResponseDto, OutstandingPrizesResponseDto, ProgressArchivalResultDto, QueueStatusResponseDto, QueueSweepResultDto, RaffleDrawResultDto, ReplayOutboxResultDto, RewardApiResponseDto, RewardGetCampaignChannelsResult, RewardGetCampaignStatusesResult, RewardGetEventKindsResult, RewardGetFundingSourcesResult, RewardGetGamificationTriggersResult, RewardGetGiftCategoriesResult, RewardGetKycTiersResult, RewardGetPrizeTypesResult, RewardGetRewardDirectionsResult, RewardGetRewardRuleTypesResult, RewardGetWizardStepsResult, RewardListCampaignRewardsResult, RewardListRewardTemplatesResult, RewardResponseDto, RewardReversalResponseDto, RewardTemplateResponseDto, TransactionReconciliationDto, WebhookConfigResponseDto, WebhookDeletedResponseDto, WebhookDeliveriesResponseDto, WebhookDeliveryDto, WebhookEventQueuedResponseDto } from '../types/rewards'
 
 export const allEnumsCatalog: AllEnumsCatalogDto = {
   rewardDirections: [
@@ -277,6 +277,9 @@ export const campaignResponse: CampaignResponseDto = {
   nextStep: 'SET_AUDIENCE_CHANNELS',
   createdAt: '2026-10-20T11:00:00.000Z',
   updatedAt: '2026-10-20T11:00:00.000Z',
+  approvalStatus: 'NOT_REQUIRED',
+  approvedBudget: null,
+  approvalNote: null,
 }
 
 export const allCampaignsViewData: AllCampaignsViewDataDto = {
@@ -390,6 +393,9 @@ export const allCampaignsViewData: AllCampaignsViewDataDto = {
       updatedAt: '2026-10-20T11:00:00.000Z',
     },
   ],
+  total: 1,
+  limit: null,
+  offset: 0,
 }
 
 export const rewardResponse: RewardResponseDto = {
@@ -791,6 +797,8 @@ export const queueStatusResponse: QueueStatusResponseDto = {
     CARD: true,
     POINTS: false,
     NOTIFICATIONS: false,
+    BUDGET: true,
+    WEBHOOK: true,
   },
 }
 
@@ -845,4 +853,394 @@ export const optInResponse: OptInResponseDto = {
   serviceName: 'reward-ms',
   isNew: true,
   optedInAt: '2026-10-20T09:00:00.000Z',
+}
+
+// ── December 2026 routes (fixtures from the spec's examples) ──
+
+export const campaignStats: CampaignStatsDto = {
+  campaignReference: 'CMP_KM4D82_A8B3C4D5',
+  name: 'December cashback',
+  status: 'DRAFT',
+  purchasesEvaluated: 120,
+  rewardsIssued: 40,
+  rewardsReversed: 2,
+  uniqueCustomers: 35,
+  pointsIssued: 20000,
+  pointsReversed: 1000,
+  netPoints: 19000,
+  budgetTotal: 100000,
+  budgetSpent: 19000,
+  budgetRemaining: 81000,
+  prizesOutstanding: {
+    COUPON: 3,
+    GIFT: 1,
+    RAFFLE_DRAW: 0,
+  },
+}
+
+export const merchantBalance: MerchantBalanceDto = {
+  merchantId: 'USR_FINTECH_001',
+  freePoints: '75000.000000',
+  lockedPoints: '25000.000000',
+  campaigns: [
+    {
+      campaignReference: 'CMP_KM4D82_A8B3C4D5',
+      name: 'December cashback',
+      status: 'DRAFT',
+      lockedPoints: '25000.000000',
+    },
+  ],
+  asOf: '2026-12-04T10:00:00.000Z',
+}
+
+export const couponLookupResponse: CouponLookupResponseDto = {
+  code: 'SAVE20-7K3Q-9XWD',
+  valid: true,
+  state: 'VALID',
+  issuanceReference: 'POR_KM4D82_12345678',
+  customerUniversalId: 'USR_CUST_12345',
+  campaignReference: 'CMP_KM4D82_A8B3C4D5',
+  discountPercent: 20,
+  expiresAt: '2026-12-17T10:00:00.000Z',
+  issuedAt: '2026-12-03T10:00:00.000Z',
+  redeemedAt: null,
+  sharedCode: false,
+}
+
+export const outstandingPrizesResponse: OutstandingPrizesResponseDto = {
+  merchantId: 'USR_FINTECH_001',
+  total: 4,
+  limit: 20,
+  offset: 0,
+  items: [
+    {
+      issuanceReference: 'POR_KM4D82_12345678',
+      customerUniversalId: 'USR_CUST_12345',
+      campaignReference: 'CMP_KM4D82_A8B3C4D5',
+      prizeType: 'POINTS',
+      couponCode: 'SAVE20-7K3Q-9XWD',
+      couponExpiresAt: '2026-12-17T10:00:00.000Z',
+      couponDiscountPercent: 20,
+      gift: {
+        name: 'Branded T-shirt',
+        description: 'Cotton, any size',
+        isPhysical: true,
+        deliveryInstructions: 'Collect at any branch with your phone number',
+      },
+      rafflePrizeDescription: 'A new phone',
+      issuedAt: '2026-12-03T10:00:00.000Z',
+    },
+  ],
+}
+
+export const fulfilPrizeResponse: FulfilPrizeResponseDto = {
+  issuanceReference: 'POR_KM4D82_12345678',
+  prizeType: 'POINTS',
+  status: 'MINTED',
+  deliveryState: 'FULFILLED',
+  fulfilledAt: '2026-12-03T10:00:00.000Z',
+  fulfilledBy: 'USR_FINTECH_001',
+  fulfilledByKeyRef: 'KEY_LQ2…',
+  note: 'Delivered to Lekki branch',
+  alreadyFulfilled: false,
+}
+
+export const transactionReconciliation: TransactionReconciliationDto = {
+  merchantId: 'USR_FINTECH_001',
+  transactionRef: 'TXN_20261020_001',
+  received: true,
+  customerUniversalId: 'USR_CUST_12345',
+  transactionAmount: 12500,
+  firstEvaluatedAt: '2026-12-03T10:00:00.000Z',
+  lastEvaluatedAt: '2026-12-03T10:00:00.000Z',
+  evaluationCount: 1,
+  campaignsEvaluated: [
+    'CMP_KM4D82_A8B3C4D5',
+  ],
+  rewarded: true,
+  netPoints: 500,
+  issuances: [
+    {
+      issuanceReference: 'POR_KM4D82_12345678',
+      campaignReference: 'CMP_KM4D82_A8B3C4D5',
+      campaignName: 'December cashback',
+      rewardReference: 'RWD_KM4D82_E7F8A1B2',
+      rewardName: '500 points per purchase',
+      ruleType: 'FIRST_TIME_CUSTOMERS',
+      prizeType: 'POINTS',
+      points: 500,
+      status: 'MINTED',
+      issuedAt: '2026-12-03T10:00:00.000Z',
+      reversal: {
+        reversedAt: '2026-12-04T09:00:00.000Z',
+        reason: 'Order refunded',
+        pointsRecovered: 500,
+        shortfallPoints: 0,
+      },
+      couponCode: 'SAVE20-7K3Q-9XWD',
+      couponExpiresAt: '2026-12-17T10:00:00.000Z',
+      couponDiscountPercent: 20,
+      gift: {
+        name: 'Branded T-shirt',
+        description: 'Cotton, any size',
+        isPhysical: true,
+        deliveryInstructions: 'Collect at any branch with your phone number',
+      },
+      raffleTickets: null,
+      rafflePrizeDescription: null,
+      raffleWinner: false,
+      deliveryState: 'AUTOMATIC',
+      fulfilledAt: null,
+    },
+  ],
+}
+
+export const eventFeedResponse: EventFeedResponseDto = {
+  merchantId: 'USR_FINTECH_001',
+  events: [
+    {
+      id: 'OBX_LQ2…',
+      type: 'reward.issued',
+      createdAt: '2026-12-03T10:00:00.000Z',
+      merchantId: 'USR_FINTECH_001',
+      data: {
+        issuanceReference: 'POR_…',
+        points: 500,
+      },
+    },
+  ],
+  hasMore: false,
+  nextAfter: 'OBX_LQ2…',
+}
+
+export const offersResponse: OffersResponseDto = {
+  merchantId: 'USR_FINTECH_001',
+  offers: [
+    {
+      campaignReference: 'CMP_KM4D82_A8B3C4D5',
+      name: 'December cashback',
+      description: 'Earn points on every purchase',
+      channel: 'IN_STORE',
+      startDate: '2026-12-01T00:00:00.000Z',
+      endDate: '2026-12-31T23:59:59.000Z',
+      rewards: [
+        {
+          rewardReference: 'RWD_KM4D82_E7F8A1B2',
+          name: '5th purchase: 500 points',
+          ruleType: 'FIRST_TIME_CUSTOMERS',
+          rewardDirection: 'FORWARD_REWARD',
+          rule: {
+            frequencyCount: 5,
+            frequencyWindowDays: 30,
+            valueThreshold: 25000,
+            durationDays: 90,
+            minSpend: 2000,
+            eventKind: 'BIRTHDAY',
+            gamificationTrigger: 'REVIEW',
+            inactivityDays: 30,
+            deadTimeDaysOfWeek: [
+              'MONDAY',
+            ],
+            deadTimeStartHourUtc: 10,
+            deadTimeEndHourUtc: 14,
+          },
+          prize: {
+            type: 'POINTS',
+            points: 500,
+            percentOfPurchase: 5,
+            maxPointsPerPurchase: 1000,
+            giftName: 'Branded T-shirt',
+            giftDescription: 'Cotton, any size',
+            giftIsPhysical: false,
+            couponDiscountPercent: 20,
+            couponExpiryDays: 14,
+            raffleTicketsPerEntry: 1,
+            rafflePrizeDescription: 'A new phone',
+          },
+          maxPerCustomer: 3,
+        },
+      ],
+    },
+  ],
+}
+
+export const customerPointsEarnedResponse: CustomerPointsEarnedResponseDto = {
+  merchantId: 'USR_FINTECH_001',
+  customerUniversalId: 'USR_CUST_12345',
+  pointsIssued: 2500,
+  pointsReversed: 500,
+  netPoints: 2000,
+  rewardsCount: 6,
+  reversedCount: 1,
+  lastEarnedAt: '2026-12-03T10:00:00.000Z',
+}
+
+export const customerProgressResponse: CustomerProgressResponseDto = {
+  merchantId: 'USR_FINTECH_001',
+  customerUniversalId: 'USR_CUST_12345',
+  campaigns: [
+    {
+      campaignReference: 'CMP_KM4D82_A8B3C4D5',
+      campaignName: 'December cashback',
+      endDate: '2026-12-31T23:59:59.000Z',
+      purchaseCount: 3,
+      cumulativeSpend: 12000,
+      lastPurchaseAt: '2026-12-02T10:00:00.000Z',
+      rewards: [
+        {
+          rewardReference: 'RWD_KM4D82_E7F8A1B2',
+          name: '5th purchase: 500 points',
+          ruleType: 'FIRST_TIME_CUSTOMERS',
+          prizeType: 'POINTS',
+          unit: 'PURCHASES',
+          current: 3,
+          target: 5,
+          windowEndsAt: '2026-12-31T00:00:00.000Z',
+          timesEarned: 1,
+          maxPerCustomer: 3,
+          completed: false,
+        },
+      ],
+    },
+  ],
+}
+
+export const customerRewardHistoryResponse: CustomerRewardHistoryResponseDto = {
+  merchantId: 'USR_FINTECH_001',
+  customerUniversalId: 'USR_CUST_12345',
+  total: 42,
+  limit: 20,
+  offset: 0,
+  items: [
+    {
+      issuanceReference: 'POR_KM4D82_12345678',
+      transactionRef: 'TXN_20261020_001',
+      campaignReference: 'CMP_KM4D82_A8B3C4D5',
+      campaignName: 'December cashback',
+      rewardReference: 'RWD_KM4D82_E7F8A1B2',
+      rewardName: '5th purchase: 500 points',
+      ruleType: 'FIRST_TIME_CUSTOMERS',
+      prizeType: 'POINTS',
+      points: 500,
+      transactionAmount: 12500,
+      status: 'MINTED',
+      couponCode: 'NMC-7K3Q-9XWD',
+      couponExpiresAt: '2026-12-17T10:00:00.000Z',
+      giftDescription: 'Branded T-shirt',
+      raffleTickets: 1,
+      raffleWinner: false,
+      delivery: {
+        state: 'PENDING',
+        fulfilledAt: '2026-12-03T10:00:00.000Z',
+        fulfilledBy: 'USR_FINTECH_001',
+      },
+      issuedAt: '2026-12-03T10:00:00.000Z',
+      reversedAt: null,
+    },
+  ],
+}
+
+export const webhookConfigResponse: WebhookConfigResponseDto = {
+  configured: true,
+  merchantId: 'USR_FINTECH_001',
+  url: 'https://api.example-fintech.com/numoni/webhooks',
+  enabled: true,
+  secretHint: 'whsec_ab12…',
+  previousSecretExpiresAt: '2026-12-04T10:00:00.000Z',
+  secretRotatedAt: '2026-12-03T10:00:00.000Z',
+  eventTypes: [
+    'reward.issued',
+    'reward.reversed',
+    'prize.won',
+    'prize.fulfilled',
+    'budget.low',
+    'campaign.approved',
+    'campaign.rejected',
+    'campaign.completed',
+    'customer.unlinked',
+    'webhook.test',
+  ],
+  allEventTypes: true,
+  callbackDomains: [
+    'api.example-fintech.com',
+  ],
+  availableEventTypes: [
+    'reward.issued',
+    'reward.reversed',
+    'prize.won',
+    'prize.fulfilled',
+    'budget.low',
+    'campaign.approved',
+    'campaign.rejected',
+    'campaign.completed',
+    'customer.unlinked',
+    'webhook.test',
+  ],
+  createdAt: '2026-12-03T10:00:00.000Z',
+  updatedAt: '2026-12-03T10:00:00.000Z',
+}
+
+export const webhookDeletedResponse: WebhookDeletedResponseDto = {
+  merchantId: 'USR_FINTECH_001',
+  deleted: true,
+}
+
+export const webhookEventQueuedResponse: WebhookEventQueuedResponseDto = {
+  eventId: 'OBX_LQ2…',
+  queued: true,
+}
+
+export const webhookDeliveriesResponse: WebhookDeliveriesResponseDto = {
+  merchantId: 'USR_FINTECH_001',
+  total: 57,
+  limit: 20,
+  offset: 0,
+  items: [
+    {
+      eventId: 'OBX_LQ2…',
+      type: 'reward.issued',
+      status: 'PENDING',
+      attempts: 1,
+      lastResponseStatus: 200,
+      lastError: null,
+      lastAttemptAt: '2026-12-03T10:00:01.000Z',
+      deliveredAt: '2026-12-03T10:00:01.000Z',
+      targetUrl: 'https://api.example-fintech.com/numoni/webhooks',
+      callbackUrl: null,
+      createdAt: '2026-12-03T10:00:00.000Z',
+      payload: {},
+    },
+  ],
+}
+
+export const webhookDelivery: WebhookDeliveryDto = {
+  eventId: 'OBX_LQ2…',
+  type: 'reward.issued',
+  status: 'PENDING',
+  attempts: 1,
+  lastResponseStatus: 200,
+  lastError: null,
+  lastAttemptAt: '2026-12-03T10:00:01.000Z',
+  deliveredAt: '2026-12-03T10:00:01.000Z',
+  targetUrl: 'https://api.example-fintech.com/numoni/webhooks',
+  callbackUrl: null,
+  createdAt: '2026-12-03T10:00:00.000Z',
+  payload: {},
+}
+
+/** A campaign whose budget is above the guardrail and waits for a Platform Admin. */
+export const pendingApprovalCampaign: CampaignResponseDto = {
+  ...campaignResponse,
+  id: 'cmp_456',
+  reference: 'CMP_KM4D82_PENDING1',
+  name: 'Christmas Mega Cashback',
+  status: 'PENDING_APPROVAL',
+  wizardStep: 'BUDGET_SET',
+  totalBudget: 2500000,
+  allocatedBudget: 2500000,
+  remainingBudget: 2500000,
+  approvalStatus: 'PENDING',
+  approvedBudget: null,
+  approvalNote: null,
+  nextStep: 'AWAITING_ADMIN_APPROVAL',
 }

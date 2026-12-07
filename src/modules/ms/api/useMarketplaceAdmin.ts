@@ -44,6 +44,8 @@ export const useMarkReport = () => useAct(({ id, to }: { id: string; to: 'OPENED
 export const useMkStoreStatus = () => useAct(({ id, status, reason }: { id: string; status: 'DRAFT' | 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'; reason?: string }) => A.updateStoreStatus(id, { status, reason }), 'Store status updated', 'Couldn’t change the store status')
 export const useMkBlockStore = () => useAct(({ id, block, reason }: { id: string; block: boolean; reason?: string }) => A.blockStore(id, { block, reason }), 'Store updated', 'Couldn’t block / unblock the store')
 export const useMkCommission = () => useAct(({ id, commissionPercent, reason }: { id: string; commissionPercent: number; reason?: string }) => A.updateStoreCommission(id, { commissionPercent, reason }), 'Commission updated', 'Couldn’t update the commission')
+/** Ops waiver: marks the store paid and ACTIVE without a payment (sandbox merchants). */
+export const useMkActivateSubscription = () => useAct(({ id, reason }: { id: string; reason?: string }) => A.activateSubscription(id, { reason }), 'Subscription activated', 'Couldn’t activate the subscription')
 export const useMkCreateStoreFor = () => useAct(({ ownerId, body }: { ownerId: string; body: CreateStoreDto }) => A.createStoreForMerchant(ownerId, body), 'Store created for the merchant', 'Couldn’t create the store')
 
 // ── settings ─────────────────────────────────────────────────────────────────

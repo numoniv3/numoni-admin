@@ -1,7 +1,7 @@
 import { NUMONI_ENDPOINTS } from './endpoints'
-import { apiGet, apiSend, idempotent } from './request'
+import { apiGet, apiSend, cast, idempotent } from './request'
 import * as C from './mocks/consumer'
-import type { ConsumerWorkspace, Funding, NearbyOffer, PromoBanner, SupportFaq, WalkInBrand } from './types/consumer'
+import type { ConsumerWorkspace, Funding, LinkedApp, NearbyOffer, PromoBanner, SupportFaq, UnlinkedApp, WalkInBrand } from './types/consumer'
 
 const E = NUMONI_ENDPOINTS.consumer
 
@@ -73,4 +73,21 @@ export function startFunding(amount: string, idempotencyKey: string): Promise<Fu
  */
 export function getFunding(id: string): Promise<Funding> {
   return apiGet<Funding>(E.fundingById(id), () => ({ ...C.fundingFixture('10000.00'), id, status: 'completed' }))
+}
+
+/**
+ * Businesses that linked the customer's account to earn rewards (customers only; others get 403).
+ * @endpoint GET /linked-apps
+ */
+export function listLinkedApps(): Promise<LinkedApp[]> {
+  return apiGet(E.linkedApps, () => C.linkedApps)
+}
+
+/**
+ * Unlinks a business: it stops issuing new rewards; points already earned
+ * stay, and it can't link the customer again. 404 LINK_NOT_FOUND when unknown or already unlinked.
+ * @endpoint POST /linked-apps/{merchantUniversalId}/unlink
+ */
+export function unlinkApp(merchantUniversalId: string): Promise<UnlinkedApp> {
+  return apiSend('POST', E.unlinkApp(merchantUniversalId), undefined, cast<UnlinkedApp>, () => ({ merchantUniversalId, status: 'UNLINKED', unlinkedAt: new Date().toISOString() }))
 }

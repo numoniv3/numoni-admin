@@ -20,7 +20,11 @@ export function OtpForm({ flow }: { flow: AuthFlow }) {
       </button>
       <h1 className="font-display text-xl font-bold mb-1">{flow.mode === 'signup' ? 'Verify your phone' : 'Enter your code'}</h1>
       <p className="text-sm text-muted-foreground mb-6">
-        We sent a 6-digit code to <span className="font-semibold text-foreground tnum">{to}</span>.
+        {isEmail(flow.sentTo) ? (
+          <>We sent a 6-digit code by SMS to the phone number on the account for <span className="font-semibold text-foreground">{to}</span>.</>
+        ) : (
+          <>We sent a 6-digit code to <span className="font-semibold text-foreground tnum">{to}</span>.</>
+        )}
         {flow.otpHint && <span className="text-brand font-semibold"> {flow.otpHint}</span>}
       </p>
       <div className="flex justify-center mb-3">

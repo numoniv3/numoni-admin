@@ -171,3 +171,17 @@ export interface Funding {
   pointsCredited: PointCredit | null
   bonusCredited: PointCredit | null
 }
+
+/** A business that linked this customer's nuMoni account (`GET /linked-apps`). */
+export interface LinkedApp {
+  merchantUniversalId: string
+  businessName: string
+  linkedAt: string
+}
+
+/** `POST /linked-apps/{merchantUniversalId}/unlink`. */
+export interface UnlinkedApp {
+  merchantUniversalId: string
+  status: 'UNLINKED'
+  unlinkedAt: string
+}

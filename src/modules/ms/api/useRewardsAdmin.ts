@@ -1,6 +1,6 @@
 import { numoniKeys } from '@/lib/api/numoni/query-keys'
 import {
-  drawRaffle, getGuardrails, getQueueStatus, listCampaigns, overrideCampaign, runCouponSweep, runEngagementSweep, runEscrowAudit,
+  approveBudget, drawRaffle, getGuardrails, listPendingApproval, rejectBudget, getQueueStatus, listCampaigns, overrideCampaign, runCouponSweep, runEngagementSweep, runEscrowAudit,
   runLifecycleSweep, runProgressArchival, updateGuardrails,
 } from '@/lib/api/numoni/rewards.api'
 import type { AdminCampaignOverrideDto, RewardListCampaignsParams, UpdateGuardrailDto } from '@/lib/api/numoni/types/rewards'
@@ -14,6 +14,19 @@ const K = numoniKeys.rewards
 export const useAllCampaigns = (filters: RewardListCampaignsParams) => useMsQuery(K.listCampaigns(filters), () => listCampaigns(filters))
 export const useGuardrails = () => useMsQuery(K.getGuardrails(), getGuardrails)
 export const useQueueStatus = () => useMsQuery(K.getQueueStatus(), getQueueStatus)
+/** Campaigns whose budget is above the guardrail, oldest first. */
+export const usePendingApproval = () => useMsQuery(K.listPendingApproval(), listPendingApproval)
+
+/** 400 NOT_PENDING_APPROVAL if already decided; 409 if the merchant changed the budget during review (reload and decide again). */
+export const useApproveBudget = () =>
+  useMsAction(({ id, note }: { id: string; note?: string }) => approveBudget(id, { note }), {
+    success: (c) => `Budget approved for ${c.name}`, error: 'Couldn’t approve the budget', invalidate: [K.all],
+  })
+
+export const useRejectBudget = () =>
+  useMsAction(({ id, reason }: { id: string; reason: string }) => rejectBudget(id, { reason }), {
+    success: (c) => `Budget rejected for ${c.name} — the difference went back to the merchant`, error: 'Couldn’t reject the budget', invalidate: [K.all],
+  })
 
 export const useUpdateGuardrails = () =>
   useMsAction((body: UpdateGuardrailDto) => updateGuardrails(body), { success: 'Guardrails updated', error: 'Couldn’t update the guardrails', invalidate: [K.getGuardrails()] })

@@ -59,5 +59,9 @@ export function useKycUpgrade() {
       return authClient.run('kyc-tier3', { bankStatementRef, addressProofRef, directorIdRef, applyTier: true })
     })
 
-  return { busy, submitTier2, submitTier3 }
+  /** Applies a tier Compliance already approved (`POST /journey/kyc/compliance-result`). */
+  const applyComplianceResult = (result: { targetTier: 'T2' | 'T3'; bvn?: string; nin?: string; complianceRef?: string }) =>
+    run(() => authClient.run('kyc-compliance-result', result))
+
+  return { busy, submitTier2, submitTier3, applyComplianceResult }
 }

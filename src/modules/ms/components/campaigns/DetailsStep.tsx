@@ -8,7 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea'
 import type { CampaignResponseDto, EnumOptionDto } from '@/lib/api/numoni/types/rewards'
 import { useCreateCampaign } from '@/modules/ms/api/useCampaignQueries'
-import { dayToIso, fmtDate, titleCase } from './campaign-meta'
+import { dayToIso } from './campaign-meta'
+import { EditDetailsForm } from './EditDetailsForm'
 
 interface DetailsStepProps {
   campaign?: CampaignResponseDto
@@ -16,7 +17,7 @@ interface DetailsStepProps {
   onCreated: (c: CampaignResponseDto) => void
 }
 
-/** Step 1. Creates the campaign; afterwards its details are read-only (the Reward MS can't rename or re-date one). */
+/** Step 1. Creates the campaign; afterwards edits its name, description and dates (`EditDetailsForm`). */
 export function DetailsStep({ campaign, channels, onCreated }: DetailsStepProps) {
   const create = useCreateCampaign()
   const [name, setName] = useState('')
@@ -25,23 +26,7 @@ export function DetailsStep({ campaign, channels, onCreated }: DetailsStepProps)
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
 
-  if (campaign) {
-    const rows: [string, string][] = [
-      ['Reference', campaign.reference], ['Name', campaign.name], ['Description', campaign.description || '—'],
-      ['Channel', channels.find((c) => c.value === campaign.channel)?.label ?? titleCase(campaign.channel)],
-      ['Starts', fmtDate(campaign.startDate)], ['Ends', fmtDate(campaign.endDate)], ['Created', fmtDate(campaign.createdAt)],
-    ]
-    return (
-      <div className="space-y-3">
-        <div className="rounded-2xl border divide-y">
-          {rows.map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-4 px-4 py-2.5 text-sm"><span className="text-muted-foreground">{k}</span><span className="font-medium text-right tnum">{v}</span></div>
-          ))}
-        </div>
-        <p className="text-[11px] text-muted-foreground">Name and dates are fixed once a campaign is created. Channel can be changed in the Audience step.</p>
-      </div>
-    )
-  }
+  if (campaign) return <EditDetailsForm key={campaign.id} campaign={campaign} channels={channels} />
 
   const submit = () => {
     if (!name.trim()) return toast.error('Name your campaign')

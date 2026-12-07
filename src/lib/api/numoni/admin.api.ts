@@ -313,6 +313,27 @@ export function getAccountPolicy(universalId: string): Promise<AccountPolicy> {
 }
 
 /**
+ * Every policy the Gateway has cached (Platform Admin only).
+ * @endpoint GET /policies
+ */
+export function listPolicies(): Promise<AccountPolicy[]> {
+  return apiRead(
+    E.policies,
+    (raw) => list(raw, 'policies').map((x) => toPolicy(x, '')),
+    () => platformAccounts.map((a) => ({ ...accountPolicy, universalId: a.universalId, user_type: a.userType, kycStatus: a.kycTier, account_limit: a.limits ?? accountPolicy.limits })),
+  )
+}
+
+/**
+ * Re-sends an account's stored policy to every microservice (Platform Admin
+ * only). 404 when the account has no policy yet — sync it first.
+ * @endpoint POST /policies/{universalId}/broadcast
+ */
+export function broadcastPolicy(universalId: string): Promise<void> {
+  return apiSend('POST', E.policyBroadcast(universalId), undefined, () => undefined, () => ({}))
+}
+
+/**
  * Where an account is in onboarding (next step, PIN set, KYC tier).
  * @endpoint GET /journey/me/{universalId}
  */

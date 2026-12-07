@@ -148,6 +148,11 @@ function login(b: Body, persona: Persona): AuthOutcome {
   const phone = s(b.phone)
   const key = email || phone
   if (!key) return errorOutcome(400, ['phone or email is required'], 'Bad Request')
+  // Email logins get their code by SMS too (Dec 2026); an account with no phone can't receive one.
+  const known = store.keys.get(key)
+  if (email && known && !store.users.get(known)?.phone) {
+    return errorOutcome(400, 'This account has no phone number for a login code; contact support', 'Bad Request')
+  }
   if (!s(b.code)) return { status: 201, body: { user: null, nextStep: 'LOGIN_OTP', requiresOtp: true, devOtp: MOCK_OTP } }
   if (s(b.code) !== MOCK_OTP) return errorOutcome(401, 'Invalid or expired OTP', 'Unauthorized')
 
@@ -206,6 +211,9 @@ export async function mockAuthAction(action: AuthAction, b: Body, persona: Perso
   } else if (action === 'kyc-tier3') {
     if (!s(b.bankStatementRef) && !s(b.addressProofRef) && !s(b.directorIdRef)) return errorOutcome(400, ['a document ref is required'], 'Bad Request')
     if (b.applyTier !== false) u.kycTier = 3
+  } else if (action === 'kyc-compliance-result') {
+    if (b.targetTier !== 'T2' && b.targetTier !== 'T3') return errorOutcome(400, ['targetTier must be one of: T2, T3'], 'Bad Request')
+    u.kycTier = Math.max(u.kycTier ?? 1, b.targetTier === 'T3' ? 3 : 2) as 2 | 3
   }
   save(u)
   return signedIn(u, action === 'lock' ? 200 : 201)

@@ -194,6 +194,9 @@ export type MarketplaceAdminUpdateStoreShippingBody = UpdateShippingLocationsDto
 /** Request body of `POST /marketplace/admin/stores/{storeId}/subscription/verify-payment`. */
 export type MarketplaceAdminVerifySubscriptionPaymentBody = VerifyStoreSubscriptionPaymentDto
 
+/** Request body of `POST /marketplace/admin/stores/{storeId}/subscription/activate`. */
+export type MarketplaceAdminActivateSubscriptionBody = ActivateStoreSubscriptionDto
+
 /** Request body of `POST /marketplace/admin/stores/{storeId}/products`. */
 export type MarketplaceAdminCreateProductBody = CreateProductDto
 
@@ -681,4 +684,9 @@ export interface IndustryCategorySubcategoryTripleDto {
 export interface IndustryTaxonomyCategoryDto {
   name: string
   subcategories: string[]
+}
+
+export interface ActivateStoreSubscriptionDto {
+  /** Reason for waiving/activating subscription without payment (audit trail) */
+  reason?: string
 }

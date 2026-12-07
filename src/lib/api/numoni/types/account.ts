@@ -43,21 +43,6 @@ export interface AccountProfiles {
   business: BusinessProfile | null
 }
 
-/** An active SK/PK pair, listed without its secret. */
-export interface ApiCredential {
-  id: string
-  publicKey: string
-  /** Masked or absent — the secret is only returned when a pair is issued. */
-  secretKeyHint?: string
-  environment?: string
-  createdAt?: string
-}
-
-/** `POST …/rotate` — the new pair, secret shown once. */
-export interface IssuedCredential extends ApiCredential {
-  secretKey: string
-}
-
 /** `CreateSubAdminDto` minus `parentUniversalId`, which comes from the session. */
 export interface SubAdminInput {
   firstName: string

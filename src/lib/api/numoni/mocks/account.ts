@@ -1,4 +1,4 @@
-import type { AccountPolicy, AccountProfiles, ApiCredential } from '../types/account'
+import type { AccountPolicy, AccountProfiles } from '../types/account'
 
 /** What `GET /profiles/{universalId}` answers offline — the demo merchant and customer. */
 export const accountProfiles: AccountProfiles = {
@@ -23,9 +23,6 @@ export const accountProfiles: AccountProfiles = {
   },
 }
 
-export const apiCredentials: ApiCredential[] = [
-  { id: 'cred_demo_1', publicKey: 'pk_test_numoni_9f2k41x8b7c2', secretKeyHint: 'sk_test_••••7c2', environment: 'test', createdAt: '2026-10-02T09:14:00Z' },
-]
 
 /** `GET /policies/me` offline — a Tier 1 customer. */
 export const accountPolicy: AccountPolicy = {

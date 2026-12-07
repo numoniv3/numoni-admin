@@ -18,6 +18,8 @@ export const AUTH_ACTIONS = {
   lock: { path: '/journey/lock', method: 'PATCH', withId: true },
   'kyc-tier2': { path: '/journey/kyc/tier2', method: 'POST', withId: true },
   'kyc-tier3': { path: '/journey/kyc/tier3', method: 'POST', withId: true },
+  /** Applies a Compliance-approved T2/T3 (`ApplyComplianceKycDto`); returns a refreshed token. */
+  'kyc-compliance-result': { path: '/journey/kyc/compliance-result', method: 'POST', withId: true },
 } as const
 
 export type AuthAction = keyof typeof AUTH_ACTIONS

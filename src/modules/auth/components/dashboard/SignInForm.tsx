@@ -22,7 +22,7 @@ export function SignInForm({ flow, note }: { flow: AuthFlow; note?: string }) {
     <form onSubmit={(e) => { e.preventDefault(); if (valid) void submit() }}>
       <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand/10 text-brand mb-5"><LogIn className="h-5 w-5" /></span>
       <h1 className="font-display text-xl font-bold mb-1">Sign in</h1>
-      <p className="text-sm text-muted-foreground mb-6">We&apos;ll send a one-time code to your phone or email. No password needed.</p>
+      <p className="text-sm text-muted-foreground mb-6">Sign in with your phone number or email — we&apos;ll text a one-time code to your phone. No password needed.</p>
       <div className="flex gap-1.5 mb-3">
         {(['phone', 'email'] as const).map((m) => (
           <button key={m} type="button" onClick={() => { setMode(m); flow.clearError() }}

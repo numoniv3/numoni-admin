@@ -12,9 +12,10 @@ import { ActionSheet } from '@/modules/ms/components/shared/ActionForm'
 import { ConfirmButton, PageTabs, RowButton, useSheet } from '@/modules/ms/components/shared/bits'
 import { DataView, RecordView } from '@/modules/ms/components/shared/DataView'
 import { QueryView } from '@/modules/ms/components/shared/QueryView'
+import { ApprovalsTab } from './ApprovalsTab'
 import { LookupsTab } from './LookupsTab'
 
-const STATUSES = ['DRAFT', 'SCHEDULED', 'ACTIVE', 'PAUSED', 'COMPLETED', 'CANCELLED']
+const STATUSES = Object.keys(STATUS_TONE)
 
 function CampaignsTab() {
   const [merchantId, setMerchantId] = useState('')
@@ -39,8 +40,8 @@ function CampaignsTab() {
               ))}
             </div>
             <DataView
-              data={d.campaigns.map((c) => ({ id: c.id, name: c.name, merchantId: c.merchantId, status: c.status, approved: c.adminApproved, rewards: c.rewards?.length ?? 0, budget: fmtNaira(c.totalBudget, 0), redemptions: c.redemptionsCount, created: c.createdAt }))}
-              columns={['name', 'merchantId', 'status', 'approved', 'rewards', 'budget', 'redemptions', 'created']}
+              data={d.campaigns.map((c) => ({ id: c.id, name: c.name, merchantId: c.merchantId, status: c.status, approval: c.approvalStatus ?? (c.adminApproved ? 'APPROVED' : 'NOT_REQUIRED'), rewards: c.rewards?.length ?? 0, budget: fmtNaira(c.totalBudget, 0), redemptions: c.redemptionsCount, created: c.createdAt }))}
+              columns={['name', 'merchantId', 'status', 'approval', 'rewards', 'budget', 'redemptions', 'created']}
               maxColumns={8}
               rowActions={(r) => {
                 const c = d.campaigns.find((x) => x.id === r.id)!
@@ -131,9 +132,10 @@ function QueuesTab() {
 export function RewardsAdminPage() {
   return (
     <div>
-      <SectionTitle title="Reward Engine" sub="Every merchant’s campaigns, platform guardrails and the background jobs (Reward MS)." />
+      <SectionTitle title="Reward Engine" sub="Every merchant’s campaigns, budget approvals, platform guardrails and the background jobs (Reward MS)." />
       <PageTabs tabs={[
         { id: 'campaigns', label: 'Campaigns', content: <CampaignsTab /> },
+        { id: 'approvals', label: 'Budget approvals', content: <ApprovalsTab /> },
         { id: 'guardrails', label: 'Guardrails', content: <GuardrailsTab /> },
         { id: 'queues', label: 'Queues & sweeps', content: <QueuesTab /> },
         { id: 'lookups', label: 'Lookups', content: <LookupsTab /> },

@@ -1,8 +1,7 @@
 // ── Consumer app fixtures (the signed-in customer) ──────────────────────────
 // Served by `consumer.api.ts` while API mocking is on. Shapes follow specs/numoni.json.
 import type {
-  ActivityItem, Address, Funding, BrandWallet, CardExpense, NearbyOffer, Notice, Order, PromoBanner, SupportFaq,
-  WalkInBrand,
+  ActivityItem, Address, BrandWallet, CardExpense, Funding, LinkedApp, NearbyOffer, Notice, Order, PromoBanner, SupportFaq, WalkInBrand,
 } from '../types/consumer'
 
 export const consumerActivity: ActivityItem[] = [
@@ -153,3 +152,9 @@ export const fundingFixture = (amount: string): Funding => {
     bonusCredited: null,
   }
 }
+
+/** Businesses that linked the demo customer (`GET /linked-apps`). */
+export const linkedApps: LinkedApp[] = [
+  { merchantUniversalId: 'USR_FINTECH_001', businessName: 'PayLite NG', linkedAt: '2026-11-18T16:40:00.000Z' },
+  { merchantUniversalId: 'USR_FINTECH_002', businessName: 'KoboPlus', linkedAt: '2026-12-02T09:15:00.000Z' },
+]

@@ -6,9 +6,11 @@ import { Pill } from '@/components/ui/kit'
 import type { CampaignResponseDto } from '@/lib/api/numoni/types/rewards'
 import { fmtNaira } from '@/lib/format'
 import { useCampaignAction } from '@/modules/ms/api/useCampaignQueries'
+import { ApprovalNotice } from './ApprovalNotice'
 import { CampaignActions } from './CampaignActions'
 import { STATUS_TONE, fmtDate, stepsDone, titleCase } from './campaign-meta'
 import { LedgerCard } from './LedgerCard'
+import { StatsCard } from './StatsCard'
 
 /** Step 5 — `POST …/start`, then the campaign's live state, lifecycle actions and escrow ledger. */
 export function LaunchStep({ campaign: c }: { campaign: CampaignResponseDto }) {
@@ -30,7 +32,6 @@ export function LaunchStep({ campaign: c }: { campaign: CampaignResponseDto }) {
           <div className="label-caps">Status</div>
           <div className="mt-1 flex items-center gap-2">
             <Pill tone={STATUS_TONE[c.status]}>{titleCase(c.status)}</Pill>
-            {!c.adminApproved && c.status !== 'DRAFT' && <span className="text-[11px] text-muted-foreground">awaiting admin approval</span>}
           </div>
           <div className="text-[11px] text-muted-foreground mt-1.5 tnum">
             {c.redemptionsCount.toLocaleString()} redemptions · started {fmtDate(c.startedAt)}{c.completedAt ? ` · ended ${fmtDate(c.completedAt)}` : ''}
@@ -38,6 +39,8 @@ export function LaunchStep({ campaign: c }: { campaign: CampaignResponseDto }) {
         </div>
         <CampaignActions campaign={c} labels />
       </div>
+
+      <ApprovalNotice campaign={c} />
 
       {canStart && (
         <div className="rounded-2xl border p-4 space-y-2">
@@ -58,6 +61,7 @@ export function LaunchStep({ campaign: c }: { campaign: CampaignResponseDto }) {
         </div>
       )}
 
+      {c.startedAt && <StatsCard campaignId={c.id} />}
       {(c.escrowLocked || c.totalBudget > 0) && <LedgerCard campaignId={c.id} />}
     </div>
   )

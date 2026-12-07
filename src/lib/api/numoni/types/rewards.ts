@@ -43,10 +43,72 @@ export type RewardCreateCampaignBody = SetupCampaignDto
 export interface RewardListCampaignsParams {
   /** Filter by merchant ID (Admin only) */
   merchantId?: string
-  status?: "DRAFT" | "SCHEDULED" | "ACTIVE" | "PAUSED" | "COMPLETED" | "CANCELLED"
+  status?: "DRAFT" | "SCHEDULED" | "ACTIVE" | "PAUSED" | "PENDING_APPROVAL" | "COMPLETED" | "CANCELLED"
   wizardStep?: "SETUP_DETAILS" | "AUDIENCE_CHANNELS_SET" | "REWARDS_CONFIGURED" | "BUDGET_SET" | "STARTED"
   /** Search by campaign name or reference */
   search?: string
+  /** Page size (1–100). Omit to get every matching campaign. */
+  limit?: number
+  /** Campaigns to skip (newest first) */
+  offset?: number
+}
+
+/** Request body of `PATCH /rewards/campaigns/{campaignId}`. */
+export type RewardUpdateCampaignBody = UpdateCampaignDto
+
+/** Request body of `POST /rewards/admin/campaigns/{campaignId}/approve-budget`. */
+export type RewardApproveBudgetBody = ApproveBudgetDto
+
+/** Request body of `POST /rewards/admin/campaigns/{campaignId}/reject-budget`. */
+export type RewardRejectBudgetBody = RejectBudgetDto
+
+/** Request body of `POST /rewards/issuances/{reference}/fulfil`. */
+export type RewardFulfilPrizeBody = FulfilPrizeDto
+
+/** Request body of `PUT /rewards/webhook`. */
+export type RewardSetWebhookBody = SetWebhookDto
+
+/** Request body of `PATCH /rewards/webhook`. */
+export type RewardUpdateWebhookBody = UpdateWebhookDto
+
+/** Query of `GET /rewards/issuances/outstanding`. */
+export interface RewardListOutstandingPrizesParams {
+  /** Admin only: whose data to read */
+  merchantId?: string
+  prizeType?: "COUPON" | "GIFT" | "RAFFLE_DRAW"
+  limit?: number
+  offset?: number
+}
+
+/** Query of `GET /rewards/events`. */
+export interface RewardListEventsParams {
+  /** Admin only: whose data to read */
+  merchantId?: string
+  /** Return events created after this event id (omit for the oldest of the last 30 days) */
+  after?: string
+  /** 1–100 */
+  limit?: number
+}
+
+/** Query of `GET /rewards/merchant-customers/{customerUniversalId}/rewards`. */
+export interface RewardListCustomerRewardsParams {
+  /** Admin only: whose data to read */
+  merchantId?: string
+  /** Page size (1–100) */
+  limit?: number
+  offset?: number
+  status?: "MINTED" | "REVERSED" | "EXPIRED"
+  prizeType?: "POINTS" | "COUPON" | "GIFT" | "RAFFLE_DRAW"
+}
+
+/** Query of `GET /rewards/webhook/deliveries`. */
+export interface RewardListWebhookDeliveriesParams {
+  /** Admin only: whose data to read */
+  merchantId?: string
+  status?: "PENDING" | "HELD" | "DELIVERED" | "FAILED" | "RECORDED"
+  type?: string
+  limit?: number
+  offset?: number
 }
 
 /** Request body of `PATCH /rewards/campaigns/{campaignId}/audience-channels`. */
@@ -170,11 +232,16 @@ export interface CampaignResponseDto {
   startDate?: string | null
   endDate?: string | null
   wizardStep: "SETUP_DETAILS" | "AUDIENCE_CHANNELS_SET" | "REWARDS_CONFIGURED" | "BUDGET_SET" | "STARTED"
-  status: "DRAFT" | "SCHEDULED" | "ACTIVE" | "PAUSED" | "COMPLETED" | "CANCELLED"
+  status: "DRAFT" | "SCHEDULED" | "ACTIVE" | "PAUSED" | "PENDING_APPROVAL" | "COMPLETED" | "CANCELLED"
   startedAt?: string | null
   pausedAt?: string | null
   completedAt?: string | null
   adminApproved: boolean
+  approvalStatus?: "NOT_REQUIRED" | "PENDING" | "APPROVED" | "REJECTED"
+  /** Largest budget the campaign may run with without a new approval */
+  approvedBudget?: number | null
+  /** Admin's note on the last approval or rejection */
+  approvalNote?: string | null
   targetAudience?: string | null
   targetGeography: string[]
   includedSkus: string[]
@@ -197,8 +264,14 @@ export interface CampaignResponseDto {
 }
 
 export interface AllCampaignsViewDataDto {
+  /** Over every matching campaign, not just this page */
   summary: AllCampaignsKpiSummaryDto
   campaigns: CampaignResponseDto[]
+  /** Matching campaigns */
+  total: number
+  /** Page size; null when no limit was asked for (all returned) */
+  limit?: number | null
+  offset: number
 }
 
 export interface SetAudienceChannelsDto {
@@ -223,7 +296,7 @@ export interface CreateRewardDto {
   rewardDirection: "FORWARD_REWARD" | "BACKWARD_REWARD"
   /**
    * Rule that triggers the reward. Only the ruleConfig fields listed for this type apply.
-   * 
+   *
    * - **FIRST_TIME_CUSTOMERS**: No ruleConfig fields required. Default: awarded on the customer's first completed purchase.
    * - **BY_FREQUENCY**: ruleConfig.frequencyCount (default 1) and ruleConfig.frequencyWindowDays (default 30).
    * - **BY_VALUE**: ruleConfig.valueThreshold (default 0).
@@ -236,13 +309,11 @@ export interface CreateRewardDto {
    * - **INACTIVITY_DEAD_TIME**: At least one of: ruleConfig.inactivityDaysMin / inactivityDaysMax (T1 to T2 days since last purchase), ruleConfig.deadTimeDaysOfWeek, or ruleConfig.deadTimeStartHourUtc together with ruleConfig.deadTimeEndHourUtc. All specified conditions must match.
    */
   ruleType: "FIRST_TIME_CUSTOMERS" | "BY_FREQUENCY" | "BY_VALUE" | "DURATION_OF_PATRONAGE" | "REWARD_REFERRAL" | "REWARD_PER_PURCHASE" | "EVENT" | "BEHAVIOR_GAMIFICATION" | "REACTIVATION_DORMANCY" | "INACTIVITY_DEAD_TIME"
-  /**
-   * Rule parameters. Read the fields for the chosen ruleType. Missing values fall back to the defaults listed in ruleType.
-   */
+  /** Rule parameters. Read the fields for the chosen ruleType. Missing values fall back to the defaults listed in ruleType. */
   ruleConfig?: RewardRuleConfigDto
   /**
    * Prize given when the rule matches. Each prize type needs its own field, enforced with 400 if missing.
-   * 
+   *
    * - **POINTS**: Enforced: prizeValue > 0 or prizePercent > 0. Drawn from the campaign escrow budget. prizePercent (e.g. 5 = 5% of transactionAmount) takes precedence when set; still capped by maxRewardPerTxn and remaining budget.
    * - **COUPON**: Enforced: couponDetails is required.
    * - **GIFT**: Enforced: giftDetails.name is required. giftDetails.isPhysical is required.
@@ -251,7 +322,7 @@ export interface CreateRewardDto {
   prizeType: "POINTS" | "COUPON" | "GIFT" | "RAFFLE_DRAW"
   /** Fixed POINTS prize. Required (>0) when prizeType = POINTS and prizePercent is not set. Drawn from campaign escrow. */
   prizeValue?: number
-  /** Percentage of transactionAmount for POINTS (e.g. 5 = 5%). When set, takes precedence over prizeValue. Still capped by maxRewardPerTxn and campaign budget. */
+  /** Percentage of transactionAmount for POINTS (e.g. 5 = 5%). When set, takes precedence over prizeValue. Still capped by maxRewardPerTxn and campaign budget. Never hard-code rates in callers — configure them here. */
   prizePercent?: number
   /** Required when prizeType = GIFT (name and isPhysical). */
   giftDetails?: GiftDetailsDto
@@ -315,7 +386,7 @@ export interface UpdateRewardDto {
   rewardDirection: "FORWARD_REWARD" | "BACKWARD_REWARD"
   /**
    * Rule that triggers the reward. Only the ruleConfig fields listed for this type apply.
-   * 
+   *
    * - **FIRST_TIME_CUSTOMERS**: No ruleConfig fields required. Default: awarded on the customer's first completed purchase.
    * - **BY_FREQUENCY**: ruleConfig.frequencyCount (default 1) and ruleConfig.frequencyWindowDays (default 30).
    * - **BY_VALUE**: ruleConfig.valueThreshold (default 0).
@@ -328,13 +399,11 @@ export interface UpdateRewardDto {
    * - **INACTIVITY_DEAD_TIME**: At least one of: ruleConfig.inactivityDaysMin / inactivityDaysMax (T1 to T2 days since last purchase), ruleConfig.deadTimeDaysOfWeek, or ruleConfig.deadTimeStartHourUtc together with ruleConfig.deadTimeEndHourUtc. All specified conditions must match.
    */
   ruleType: "FIRST_TIME_CUSTOMERS" | "BY_FREQUENCY" | "BY_VALUE" | "DURATION_OF_PATRONAGE" | "REWARD_REFERRAL" | "REWARD_PER_PURCHASE" | "EVENT" | "BEHAVIOR_GAMIFICATION" | "REACTIVATION_DORMANCY" | "INACTIVITY_DEAD_TIME"
-  /**
-   * Rule parameters. Read the fields for the chosen ruleType. Missing values fall back to the defaults listed in ruleType.
-   */
+  /** Rule parameters. Read the fields for the chosen ruleType. Missing values fall back to the defaults listed in ruleType. */
   ruleConfig?: RewardRuleConfigDto
   /**
    * Prize given when the rule matches. Each prize type needs its own field, enforced with 400 if missing.
-   * 
+   *
    * - **POINTS**: Enforced: prizeValue > 0 or prizePercent > 0. Drawn from the campaign escrow budget. prizePercent (e.g. 5 = 5% of transactionAmount) takes precedence when set; still capped by maxRewardPerTxn and remaining budget.
    * - **COUPON**: Enforced: couponDetails is required.
    * - **GIFT**: Enforced: giftDetails.name is required. giftDetails.isPhysical is required.
@@ -343,7 +412,7 @@ export interface UpdateRewardDto {
   prizeType: "POINTS" | "COUPON" | "GIFT" | "RAFFLE_DRAW"
   /** Fixed POINTS prize. Required (>0) when prizeType = POINTS and prizePercent is not set. Drawn from campaign escrow. */
   prizeValue?: number
-  /** Percentage of transactionAmount for POINTS (e.g. 5 = 5%). When set, takes precedence over prizeValue. Still capped by maxRewardPerTxn and campaign budget. */
+  /** Percentage of transactionAmount for POINTS (e.g. 5 = 5%). When set, takes precedence over prizeValue. Still capped by maxRewardPerTxn and campaign budget. Never hard-code rates in callers — configure them here. */
   prizePercent?: number
   /** Required when prizeType = GIFT (name and isPhysical). */
   giftDetails?: GiftDetailsDto
@@ -365,6 +434,10 @@ export interface RewardApiResponseDto {
 }
 
 export interface SetCampaignBudgetDto {
+  /** Optional per-request callback: events from this call go only to this URL (not to the webhook URL), signed with your webhook secret. HTTPS, public, and its host must match one of your webhook's callbackDomains (PATCH /webhook); otherwise 400 CALLBACK_URL_NOT_ALLOWED. Needs a webhook (400 WEBHOOK_NOT_SET). */
+  callbackUrl?: string
+  /** Alias of callbackUrl (callbackUrl wins when both are sent) */
+  notificationUrl?: string
   /** Total campaign budget in NGN locked into escrow */
   totalBudget: number
   /** Daily spending limit in NGN (resets at midnight) */
@@ -382,6 +455,10 @@ export interface CampaignBudgetResponseDto {
   remainingBudget: number
   escrowLocked: boolean
   escrowEntryReference: string
+  /** PENDING_APPROVAL when the budget is above the approval limit */
+  status?: "DRAFT" | "SCHEDULED" | "ACTIVE" | "PAUSED" | "PENDING_APPROVAL" | "COMPLETED" | "CANCELLED"
+  approvalStatus?: "NOT_REQUIRED" | "PENDING" | "APPROVED" | "REJECTED"
+  /** START_CAMPAIGN, or AWAITING_ADMIN_APPROVAL when the budget needs approval */
   nextStep: string
 }
 
@@ -391,7 +468,7 @@ export interface CreateRewardTemplateDto {
   rewardDirection: "FORWARD_REWARD" | "BACKWARD_REWARD"
   /**
    * Rule that triggers the reward. Only the ruleConfig fields listed for this type apply.
-   * 
+   *
    * - **FIRST_TIME_CUSTOMERS**: No ruleConfig fields required. Default: awarded on the customer's first completed purchase.
    * - **BY_FREQUENCY**: ruleConfig.frequencyCount (default 1) and ruleConfig.frequencyWindowDays (default 30).
    * - **BY_VALUE**: ruleConfig.valueThreshold (default 0).
@@ -404,13 +481,11 @@ export interface CreateRewardTemplateDto {
    * - **INACTIVITY_DEAD_TIME**: At least one of: ruleConfig.inactivityDaysMin / inactivityDaysMax (T1 to T2 days since last purchase), ruleConfig.deadTimeDaysOfWeek, or ruleConfig.deadTimeStartHourUtc together with ruleConfig.deadTimeEndHourUtc. All specified conditions must match.
    */
   ruleType: "FIRST_TIME_CUSTOMERS" | "BY_FREQUENCY" | "BY_VALUE" | "DURATION_OF_PATRONAGE" | "REWARD_REFERRAL" | "REWARD_PER_PURCHASE" | "EVENT" | "BEHAVIOR_GAMIFICATION" | "REACTIVATION_DORMANCY" | "INACTIVITY_DEAD_TIME"
-  /**
-   * Rule parameters. Read the fields for the chosen ruleType. Missing values fall back to the defaults listed in ruleType.
-   */
+  /** Rule parameters. Read the fields for the chosen ruleType. Missing values fall back to the defaults listed in ruleType. */
   ruleConfig?: RewardRuleConfigDto
   /**
    * Prize given when the rule matches. Each prize type needs its own field, enforced with 400 if missing.
-   * 
+   *
    * - **POINTS**: Enforced: prizeValue > 0 or prizePercent > 0. Drawn from the campaign escrow budget. prizePercent (e.g. 5 = 5% of transactionAmount) takes precedence when set; still capped by maxRewardPerTxn and remaining budget.
    * - **COUPON**: Enforced: couponDetails is required.
    * - **GIFT**: Enforced: giftDetails.name is required. giftDetails.isPhysical is required.
@@ -419,7 +494,7 @@ export interface CreateRewardTemplateDto {
   prizeType: "POINTS" | "COUPON" | "GIFT" | "RAFFLE_DRAW"
   /** Fixed POINTS prize. Required (>0) when prizeType = POINTS and prizePercent is not set. Drawn from campaign escrow. */
   prizeValue?: number
-  /** Percentage of transactionAmount for POINTS (e.g. 5 = 5%). When set, takes precedence over prizeValue. Still capped by maxRewardPerTxn and campaign budget. */
+  /** Percentage of transactionAmount for POINTS (e.g. 5 = 5%). When set, takes precedence over prizeValue. Still capped by maxRewardPerTxn and campaign budget. Never hard-code rates in callers — configure them here. */
   prizePercent?: number
   /** Required when prizeType = GIFT (name and isPhysical). */
   giftDetails?: GiftDetailsDto
@@ -463,7 +538,7 @@ export interface UpdateRewardTemplateDto {
   rewardDirection?: "FORWARD_REWARD" | "BACKWARD_REWARD"
   /**
    * Rule that triggers the reward. Only the ruleConfig fields listed for this type apply.
-   * 
+   *
    * - **FIRST_TIME_CUSTOMERS**: No ruleConfig fields required. Default: awarded on the customer's first completed purchase.
    * - **BY_FREQUENCY**: ruleConfig.frequencyCount (default 1) and ruleConfig.frequencyWindowDays (default 30).
    * - **BY_VALUE**: ruleConfig.valueThreshold (default 0).
@@ -476,13 +551,11 @@ export interface UpdateRewardTemplateDto {
    * - **INACTIVITY_DEAD_TIME**: At least one of: ruleConfig.inactivityDaysMin / inactivityDaysMax (T1 to T2 days since last purchase), ruleConfig.deadTimeDaysOfWeek, or ruleConfig.deadTimeStartHourUtc together with ruleConfig.deadTimeEndHourUtc. All specified conditions must match.
    */
   ruleType?: "FIRST_TIME_CUSTOMERS" | "BY_FREQUENCY" | "BY_VALUE" | "DURATION_OF_PATRONAGE" | "REWARD_REFERRAL" | "REWARD_PER_PURCHASE" | "EVENT" | "BEHAVIOR_GAMIFICATION" | "REACTIVATION_DORMANCY" | "INACTIVITY_DEAD_TIME"
-  /**
-   * Rule parameters. Read the fields for the chosen ruleType. Missing values fall back to the defaults listed in ruleType.
-   */
+  /** Rule parameters. Read the fields for the chosen ruleType. Missing values fall back to the defaults listed in ruleType. */
   ruleConfig?: RewardRuleConfigDto
   /**
    * Prize given when the rule matches. Each prize type needs its own field, enforced with 400 if missing.
-   * 
+   *
    * - **POINTS**: Enforced: prizeValue > 0 or prizePercent > 0. Drawn from the campaign escrow budget. prizePercent (e.g. 5 = 5% of transactionAmount) takes precedence when set; still capped by maxRewardPerTxn and remaining budget.
    * - **COUPON**: Enforced: couponDetails is required.
    * - **GIFT**: Enforced: giftDetails.name is required. giftDetails.isPhysical is required.
@@ -491,7 +564,7 @@ export interface UpdateRewardTemplateDto {
   prizeType?: "POINTS" | "COUPON" | "GIFT" | "RAFFLE_DRAW"
   /** Fixed POINTS prize. Required (>0) when prizeType = POINTS and prizePercent is not set. Drawn from campaign escrow. */
   prizeValue?: number
-  /** Percentage of transactionAmount for POINTS (e.g. 5 = 5%). When set, takes precedence over prizeValue. Still capped by maxRewardPerTxn and campaign budget. */
+  /** Percentage of transactionAmount for POINTS (e.g. 5 = 5%). When set, takes precedence over prizeValue. Still capped by maxRewardPerTxn and campaign budget. Never hard-code rates in callers — configure them here. */
   prizePercent?: number
   /** Required when prizeType = GIFT (name and isPhysical). */
   giftDetails?: GiftDetailsDto
@@ -515,6 +588,10 @@ export interface DeleteRewardTemplateResultDto {
 }
 
 export interface EvaluateCampaignsDto {
+  /** Optional per-request callback: events from this call go only to this URL (not to the webhook URL), signed with your webhook secret. HTTPS, public, and its host must match one of your webhook's callbackDomains (PATCH /webhook); otherwise 400 CALLBACK_URL_NOT_ALLOWED. Needs a webhook (400 WEBHOOK_NOT_SET). */
+  callbackUrl?: string
+  /** Alias of callbackUrl (callbackUrl wins when both are sent) */
+  notificationUrl?: string
   /** Merchant ID where the transaction or event occurred */
   merchantId: string
   /** Universal user ID of customer */
@@ -525,9 +602,7 @@ export interface EvaluateCampaignsDto {
   transactionAmount: number
   /** List of product SKU IDs purchased */
   skuIds?: string[]
-  /**
-   * Decides EVENT rewards. Send the customer's event date (e.g. birthday, any year): EVENT rewards fire only when its month and day match today (UTC). If omitted, EVENT rewards fire on every qualifying purchase.
-   */
+  /** Decides EVENT rewards. Send the customer's event date (e.g. birthday, any year): EVENT rewards fire only when its month and day match today (UTC). If omitted, EVENT rewards fire on every qualifying purchase. */
   eventDate?: string
   gamificationTrigger?: "REFERRAL" | "UGC_SHARING" | "REVIEW" | "PRODUCT_PURCHASE"
 }
@@ -542,6 +617,10 @@ export interface CampaignEvaluationResponseDto {
 }
 
 export interface ReverseEvaluationDto {
+  /** Optional per-request callback: events from this call go only to this URL (not to the webhook URL), signed with your webhook secret. HTTPS, public, and its host must match one of your webhook's callbackDomains (PATCH /webhook); otherwise 400 CALLBACK_URL_NOT_ALLOWED. Needs a webhook (400 WEBHOOK_NOT_SET). */
+  callbackUrl?: string
+  /** Alias of callbackUrl (callbackUrl wins when both are sent) */
+  notificationUrl?: string
   /** Reason for compensating reversal (e.g. order refund, chargeback) */
   reason: string
 }
@@ -588,7 +667,7 @@ export interface UpdateGuardrailDto {
 export interface AdminCampaignOverrideDto {
   /** Grant admin budget approval */
   adminApproved?: boolean
-  status?: "DRAFT" | "SCHEDULED" | "ACTIVE" | "PAUSED" | "COMPLETED" | "CANCELLED"
+  status?: "DRAFT" | "SCHEDULED" | "ACTIVE" | "PAUSED" | "PENDING_APPROVAL" | "COMPLETED" | "CANCELLED"
   /** Override merchant whitelist */
   merchantWhitelist?: string[]
   /** Override merchant blacklist */
@@ -638,10 +717,8 @@ export interface ProgressArchivalResultDto {
 }
 
 export interface ReplayOutboxDto {
-  /**
-   * Which outbox events to replay. Default: PENDING, HELD and FAILED. DELIVERED events are never replayed.
-   */
-  statuses?: ("PENDING" | "HELD" | "DELIVERED" | "FAILED")[]
+  /** Which outbox events to replay. Default: PENDING and FAILED. HELD events are replayed only when you list HELD here (they were kept back because their delivery was switched off). DELIVERED events are never replayed. */
+  statuses?: ("PENDING" | "HELD" | "DELIVERED" | "FAILED" | "RECORDED")[]
   /** Maximum events to replay in one call (oldest first) */
   limit?: number
 }
@@ -789,6 +866,14 @@ export interface CampaignEvaluationResultItemDto {
   couponExpiresAt?: string | null
   giftDescription?: string | null
   raffleTickets?: number | null
+  /** COUPON: discount percent */
+  couponDiscountPercent?: number | null
+  /** GIFT: what the merchant delivers */
+  gift?: EvaluationGiftDto
+  /** RAFFLE_DRAW: the prize the winner gets */
+  rafflePrizeDescription?: string | null
+  /** AUTOMATIC (points), PENDING (merchant must deliver; mark it with POST /issuances/:ref/fulfil), DRAW_PENDING (raffle), FULFILLED, EXPIRED, CANCELLED */
+  deliveryState?: string
   issuanceReference: string
   status: "MINTED" | "REVERSED" | "EXPIRED"
 }
@@ -828,6 +913,455 @@ export interface DeliveryTargetsDto {
   CARD: boolean
   /** REWARD_DELIVERY_POINTS (points crediting) */
   POINTS: boolean
+  /** REWARD_DELIVERY_BUDGET (returning unspent campaign budget to the merchant wallet; default on) */
+  BUDGET: boolean
   /** REWARD_DELIVERY_NOTIFICATIONS (notifications-ms) */
   NOTIFICATIONS: boolean
+  /** REWARD_DELIVERY_WEBHOOK (merchants' own webhook URLs; default on) */
+  WEBHOOK: boolean
+}
+
+export interface UpdateCampaignDto {
+  /** Any time */
+  name?: string
+  /** Any time */
+  description?: string
+  /** Only before the campaign starts (DRAFT or SCHEDULED) */
+  startDate?: string
+  /** Earlier or later, but not in the past and not before the start. Not after the campaign ended. */
+  endDate?: string
+}
+
+export interface CampaignStatsDto {
+  campaignReference: string
+  name: string
+  status: "DRAFT" | "SCHEDULED" | "ACTIVE" | "PAUSED" | "PENDING_APPROVAL" | "COMPLETED" | "CANCELLED"
+  /** Purchases checked against this campaign (recorded since reconciliation was added) */
+  purchasesEvaluated: number
+  /** Rewards issued, including those later reversed */
+  rewardsIssued: number
+  rewardsReversed: number
+  /** Customers who received at least one reward */
+  uniqueCustomers: number
+  pointsIssued: number
+  /** Points refunds recovered */
+  pointsReversed: number
+  netPoints: number
+  budgetTotal: number
+  budgetSpent: number
+  budgetRemaining: number
+  prizesOutstanding: CampaignPrizesOutstandingDto
+}
+
+export interface CampaignPrizesOutstandingDto {
+  /** Coupons won, not redeemed, not expired */
+  COUPON: number
+  /** Gifts won, not delivered */
+  GIFT: number
+  /** Raffle winners whose prize is not delivered */
+  RAFFLE_DRAW: number
+}
+
+export interface ApproveBudgetDto {
+  /** Shown to the merchant */
+  note?: string
+}
+
+export interface RejectBudgetDto {
+  /** Shown to the merchant */
+  reason: string
+}
+
+export interface MerchantBalanceDto {
+  merchantId: string
+  /** Points in your own wallet, free to lock into campaigns */
+  freePoints: string
+  /** Sum of the campaigns below */
+  lockedPoints: string
+  /** Wallet-funded campaigns that hold points, or are not finished */
+  campaigns: CampaignLockedPointsDto[]
+  asOf: string
+}
+
+export interface CampaignLockedPointsDto {
+  campaignReference: string
+  name: string
+  status: "DRAFT" | "SCHEDULED" | "ACTIVE" | "PAUSED" | "PENDING_APPROVAL" | "COMPLETED" | "CANCELLED"
+  /** Points in the campaign's holding wallet (Wallet MS) */
+  lockedPoints: string
+}
+
+export interface CouponLookupResponseDto {
+  code: string
+  /** True only when state is VALID: honour it, then call fulfil */
+  valid: boolean
+  /** VALID, REDEEMED (already fulfilled), EXPIRED or CANCELLED (reward reversed) */
+  state: string
+  issuanceReference: string
+  customerUniversalId: string
+  campaignReference: string
+  discountPercent?: number | null
+  expiresAt?: string | null
+  issuedAt: string
+  redeemedAt?: string | null
+  /** True for a code issued before codes were unique, shared by several prizes; the newest prize is shown */
+  sharedCode: boolean
+}
+
+export interface OutstandingPrizesResponseDto {
+  merchantId: string
+  total: number
+  limit: number
+  offset: number
+  items: OutstandingPrizeDto[]
+}
+
+export interface OutstandingPrizeDto {
+  issuanceReference: string
+  customerUniversalId: string
+  campaignReference: string
+  prizeType: "POINTS" | "COUPON" | "GIFT" | "RAFFLE_DRAW"
+  couponCode?: string | null
+  couponExpiresAt?: string | null
+  couponDiscountPercent?: number | null
+  gift?: EvaluationGiftDto
+  rafflePrizeDescription?: string | null
+  issuedAt: string
+}
+
+export interface FulfilPrizeDto {
+  /** Free text kept with the prize */
+  note?: string
+}
+
+export interface FulfilPrizeResponseDto {
+  issuanceReference: string
+  prizeType: "POINTS" | "COUPON" | "GIFT" | "RAFFLE_DRAW"
+  status: "MINTED" | "REVERSED" | "EXPIRED"
+  deliveryState: string
+  fulfilledAt: string
+  /** Who marked it delivered (merchant or sub-admin universalId) */
+  fulfilledBy: string
+  /** API key used, when marked through the partner API */
+  fulfilledByKeyRef?: string | null
+  note?: string | null
+  /** True when it had already been marked; nothing changed */
+  alreadyFulfilled: boolean
+}
+
+export interface TransactionReconciliationDto {
+  merchantId: string
+  transactionRef: string
+  /** Always true here (an unknown transaction is 404 TRANSACTION_NOT_FOUND) */
+  received: boolean
+  customerUniversalId: string
+  transactionAmount?: number | null
+  /** First evaluation (null for purchases rewarded before evaluations were recorded) */
+  firstEvaluatedAt?: string | null
+  lastEvaluatedAt?: string | null
+  /** Times the purchase was evaluated (an unrewarded purchase sent again is evaluated again) */
+  evaluationCount: number
+  /** Campaigns the purchase was checked against */
+  campaignsEvaluated: string[]
+  rewarded: boolean
+  /** Points issued by this purchase and not reversed */
+  netPoints: number
+  issuances: TransactionIssuanceDto[]
+}
+
+export interface TransactionIssuanceDto {
+  issuanceReference: string
+  campaignReference: string
+  campaignName: string
+  rewardReference: string
+  rewardName: string
+  ruleType: "FIRST_TIME_CUSTOMERS" | "BY_FREQUENCY" | "BY_VALUE" | "DURATION_OF_PATRONAGE" | "REWARD_REFERRAL" | "REWARD_PER_PURCHASE" | "EVENT" | "BEHAVIOR_GAMIFICATION" | "REACTIVATION_DORMANCY" | "INACTIVITY_DEAD_TIME"
+  prizeType: "POINTS" | "COUPON" | "GIFT" | "RAFFLE_DRAW"
+  points: number
+  /** MINTED, REVERSED or EXPIRED (coupon lapsed) */
+  status: "MINTED" | "REVERSED" | "EXPIRED"
+  issuedAt: string
+  reversal?: TransactionReversalDto | null
+  couponCode?: string | null
+  couponExpiresAt?: string | null
+  couponDiscountPercent?: number | null
+  gift?: EvaluationGiftDto | null
+  raffleTickets?: string | null
+  rafflePrizeDescription?: string | null
+  raffleWinner: boolean
+  /** AUTOMATIC, PENDING, FULFILLED, DRAW_PENDING, EXPIRED, CANCELLED */
+  deliveryState: string
+  fulfilledAt?: string | null
+}
+
+export interface TransactionReversalDto {
+  reversedAt: string | null
+  reason?: string | null
+  /** Points the refund recovered (less when the customer had spent them) */
+  pointsRecovered: number
+  /** Points the refund could not take back */
+  shortfallPoints: number
+}
+
+export interface EvaluationGiftDto {
+  name: string
+  description?: string | null
+  isPhysical: boolean
+  deliveryInstructions?: string | null
+}
+
+export interface EventFeedResponseDto {
+  merchantId: string
+  events: FeedEventDto[]
+  /** More events after the last one returned */
+  hasMore: boolean
+  /** Pass as 'after' for the next page (null when the feed is empty) */
+  nextAfter?: string | null
+}
+
+export interface FeedEventDto {
+  /** Same as Numoni-Event-Id on a webhook delivery */
+  id: string
+  type: string
+  createdAt: string
+  merchantId: string
+  data: Record<string, unknown>
+}
+
+export interface OffersResponseDto {
+  merchantId: string
+  offers: OfferDto[]
+}
+
+export interface OfferDto {
+  campaignReference: string
+  name: string
+  description?: string | null
+  channel: "IN_STORE" | "ONLINE" | "ALL"
+  startDate?: string | null
+  endDate?: string | null
+  rewards: OfferRewardDto[]
+}
+
+export interface OfferRewardDto {
+  rewardReference: string
+  name: string
+  ruleType: "FIRST_TIME_CUSTOMERS" | "BY_FREQUENCY" | "BY_VALUE" | "DURATION_OF_PATRONAGE" | "REWARD_REFERRAL" | "REWARD_PER_PURCHASE" | "EVENT" | "BEHAVIOR_GAMIFICATION" | "REACTIVATION_DORMANCY" | "INACTIVITY_DEAD_TIME"
+  rewardDirection: "FORWARD_REWARD" | "BACKWARD_REWARD"
+  rule: OfferRuleDto
+  prize: OfferPrizeDto
+  /** How many times one customer can win this reward */
+  maxPerCustomer?: number | null
+}
+
+export interface OfferRuleDto {
+  /** BY_FREQUENCY: purchases needed */
+  frequencyCount?: number
+  /** BY_FREQUENCY: window in days */
+  frequencyWindowDays?: number
+  /** BY_VALUE: spend needed (₦) */
+  valueThreshold?: number
+  /** DURATION_OF_PATRONAGE: days since first purchase */
+  durationDays?: number
+  /** Minimum purchase amount (₦) */
+  minSpend?: number
+  eventKind?: string
+  gamificationTrigger?: string
+  /** REACTIVATION_DORMANCY: days without a purchase */
+  inactivityDays?: number
+  deadTimeDaysOfWeek?: string[]
+  deadTimeStartHourUtc?: number
+  deadTimeEndHourUtc?: number
+}
+
+export interface OfferPrizeDto {
+  type: "POINTS" | "COUPON" | "GIFT" | "RAFFLE_DRAW"
+  /** POINTS: fixed points per reward */
+  points?: number | null
+  /** POINTS: percent of the purchase amount */
+  percentOfPurchase?: number | null
+  /** POINTS: most points per purchase */
+  maxPointsPerPurchase?: number | null
+  /** GIFT name */
+  giftName?: string | null
+  giftDescription?: string | null
+  giftIsPhysical?: boolean | null
+  /** COUPON discount percent */
+  couponDiscountPercent?: number | null
+  /** COUPON valid for N days after it is won */
+  couponExpiryDays?: number | null
+  /** RAFFLE_DRAW tickets per qualifying purchase */
+  raffleTicketsPerEntry?: number | null
+  /** RAFFLE_DRAW prize */
+  rafflePrizeDescription?: string | null
+}
+
+export interface CustomerPointsEarnedResponseDto {
+  merchantId: string
+  customerUniversalId: string
+  /** Points issued by this merchant to this customer */
+  pointsIssued: number
+  /** Points taken back by refunds (what was actually recovered from the wallet) */
+  pointsReversed: number
+  /** pointsIssued − pointsReversed. Not the wallet balance, which includes other merchants and spending */
+  netPoints: number
+  /** POINTS rewards issued (including reversed ones) */
+  rewardsCount: number
+  reversedCount: number
+  lastEarnedAt?: string | null
+}
+
+export interface CustomerProgressResponseDto {
+  merchantId: string
+  customerUniversalId: string
+  campaigns: CampaignProgressDto[]
+}
+
+export interface CampaignProgressDto {
+  campaignReference: string
+  campaignName: string
+  endDate?: string | null
+  purchaseCount: number
+  cumulativeSpend: number
+  lastPurchaseAt?: string | null
+  rewards: RewardProgressDto[]
+}
+
+export interface RewardProgressDto {
+  rewardReference: string
+  name: string
+  ruleType: "FIRST_TIME_CUSTOMERS" | "BY_FREQUENCY" | "BY_VALUE" | "DURATION_OF_PATRONAGE" | "REWARD_REFERRAL" | "REWARD_PER_PURCHASE" | "EVENT" | "BEHAVIOR_GAMIFICATION" | "REACTIVATION_DORMANCY" | "INACTIVITY_DEAD_TIME"
+  prizeType: "POINTS" | "COUPON" | "GIFT" | "RAFFLE_DRAW"
+  /** What `current` and `target` count: PURCHASES, SPEND (₦), DAYS, or NONE when the rule has no measurable progress */
+  unit: string
+  current?: number | null
+  target?: number | null
+  /** BY_FREQUENCY: when the current window ends */
+  windowEndsAt?: string | null
+  /** Times this customer has won this reward (not reversed) */
+  timesEarned: number
+  maxPerCustomer?: number | null
+  /** True when the customer cannot win this reward again (per-customer cap reached, or first-purchase reward after the first purchase) */
+  completed: boolean
+}
+
+export interface CustomerRewardHistoryResponseDto {
+  merchantId: string
+  customerUniversalId: string
+  total: number
+  limit: number
+  offset: number
+  items: CustomerRewardHistoryItemDto[]
+}
+
+export interface CustomerRewardHistoryItemDto {
+  issuanceReference: string
+  transactionRef: string
+  campaignReference: string
+  campaignName: string
+  rewardReference?: string | null
+  rewardName?: string | null
+  ruleType: "FIRST_TIME_CUSTOMERS" | "BY_FREQUENCY" | "BY_VALUE" | "DURATION_OF_PATRONAGE" | "REWARD_REFERRAL" | "REWARD_PER_PURCHASE" | "EVENT" | "BEHAVIOR_GAMIFICATION" | "REACTIVATION_DORMANCY" | "INACTIVITY_DEAD_TIME"
+  prizeType: "POINTS" | "COUPON" | "GIFT" | "RAFFLE_DRAW"
+  points: number
+  transactionAmount: number
+  status: "MINTED" | "REVERSED" | "EXPIRED"
+  couponCode?: string | null
+  couponExpiresAt?: string | null
+  giftDescription?: string | null
+  raffleTickets?: number | null
+  raffleWinner?: boolean | null
+  delivery: PrizeDeliveryDto
+  issuedAt: string
+  reversedAt?: string | null
+}
+
+export interface PrizeDeliveryDto {
+  /** AUTOMATIC (points, credited by numoni), PENDING (the merchant still has to deliver), FULFILLED, DRAW_PENDING / NOT_WON (raffle), EXPIRED (coupon lapsed) or CANCELLED (reward reversed) */
+  state: string
+  fulfilledAt?: string | null
+  fulfilledBy?: string | null
+}
+
+export interface WebhookConfigResponseDto {
+  /** False when no URL is set (the other fields are then null) */
+  configured: boolean
+  merchantId?: string
+  url?: string | null
+  enabled?: boolean | null
+  /** Start of the current secret, to tell secrets apart */
+  secretHint?: string | null
+  /** The full signing secret. Only in the response that created or rotated it; store it now, it is never shown again */
+  secret?: string
+  /** Until then, deliveries carry a second v1 signature made with the previous secret */
+  previousSecretExpiresAt?: string | null
+  secretRotatedAt?: string | null
+  /** Event types sent to this webhook */
+  eventTypes?: string[]
+  /** True when every event type is sent (no filter) */
+  allEventTypes?: boolean
+  /** Hosts allowed as per-request callbackUrl */
+  callbackDomains?: string[]
+  availableEventTypes?: string[]
+  createdAt?: string | null
+  updatedAt?: string | null
+}
+
+export interface SetWebhookDto {
+  /** false pauses deliveries: events are kept (HELD) and sent when set back to true */
+  enabled?: boolean
+  /** Event types to send. Empty list = all. Other types are only recorded for GET /events. */
+  eventTypes?: ("reward.issued" | "reward.reversed" | "prize.won" | "prize.fulfilled" | "budget.low" | "campaign.approved" | "campaign.rejected" | "campaign.completed" | "customer.unlinked" | "webhook.test")[]
+  /** Hosts allowed as per-request callbackUrl: exact (api.example.com) or any subdomain (*.example.com). At most 20. Replaces the list. */
+  callbackDomains?: string[]
+  /** HTTPS endpoint that receives every event */
+  url: string
+}
+
+export interface UpdateWebhookDto {
+  /** false pauses deliveries: events are kept (HELD) and sent when set back to true */
+  enabled?: boolean
+  /** Event types to send. Empty list = all. Other types are only recorded for GET /events. */
+  eventTypes?: ("reward.issued" | "reward.reversed" | "prize.won" | "prize.fulfilled" | "budget.low" | "campaign.approved" | "campaign.rejected" | "campaign.completed" | "customer.unlinked" | "webhook.test")[]
+  /** Hosts allowed as per-request callbackUrl: exact (api.example.com) or any subdomain (*.example.com). At most 20. Replaces the list. */
+  callbackDomains?: string[]
+}
+
+export interface WebhookDeletedResponseDto {
+  merchantId: string
+  /** False when no webhook was set */
+  deleted: boolean
+}
+
+export interface WebhookEventQueuedResponseDto {
+  /** Null when the merchant has no webhook (nothing queued) */
+  eventId?: string | null
+  queued: boolean
+}
+
+export interface WebhookDeliveriesResponseDto {
+  merchantId: string
+  total: number
+  limit: number
+  offset: number
+  items: WebhookDeliveryDto[]
+}
+
+export interface WebhookDeliveryDto {
+  /** Numoni-Event-Id */
+  eventId: string
+  type: string
+  status: "PENDING" | "HELD" | "DELIVERED" | "FAILED" | "RECORDED"
+  attempts: number
+  lastResponseStatus?: number | null
+  lastError?: string | null
+  lastAttemptAt?: string | null
+  deliveredAt?: string | null
+  /** URL of the last attempt (or the callback URL before any attempt) */
+  targetUrl?: string | null
+  /** Per-request callback URL this event goes to instead of the webhook URL */
+  callbackUrl?: string | null
+  createdAt: string
+  /** The exact JSON body sent (detail and resend responses only) */
+  payload?: Record<string, unknown>
 }
