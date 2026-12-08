@@ -44,7 +44,8 @@ function SetupWallet() {
   )
 }
 
-function History({ walletId }: { walletId: string }) {
+/** Wallet transactions, newest first: one wallet's, or every wallet the account owns. */
+export function WalletHistory({ walletId }: { walletId?: string }) {
   const { data } = useWalletTransactionsQuery({ walletId, limit: 50 })
   return (
     <DataView
@@ -105,7 +106,7 @@ function Wallets() {
       <WalletCard key={w.id} wallet={w} />
       <div>
         <div className="label-caps mb-2">Transactions</div>
-        <Suspense fallback={<Loading />}><History walletId={w.id} /></Suspense>
+        <Suspense fallback={<Loading />}><WalletHistory walletId={w.id} /></Suspense>
       </div>
       <StatusLookup />
     </div>

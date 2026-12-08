@@ -1,4 +1,5 @@
 import axios, { isAxiosError } from 'axios'
+import { authClient } from '@/lib/auth/client'
 import { API_URL } from '@/lib/config'
 import { getAccessToken, useSession } from '@/store/use-session-store'
 
@@ -20,9 +21,20 @@ axiosClient.interceptors.request.use((config) => {
   return config
 })
 
-// A token the Gateway rejects is spent — drop the session so the app's gate
-// shows its sign-in screen.
+// A 401 from one service doesn't prove the session is spent — some services
+// reject tokens the rest accept. Re-check it (`GET /journey/me` through the
+// session route) and sign out only when that fails too, so the app's gate
+// shows its sign-in screen. Concurrent 401s share one check.
+let checking: Promise<void> | null = null
+
+function recheckSession(): void {
+  checking ??= authClient.session()
+    .then((res) => { if (!res.user) return useSession.getState().signOut() })
+    .catch(() => undefined)
+    .finally(() => { checking = null })
+}
+
 axiosClient.interceptors.response.use(undefined, (error: unknown) => {
-  if (isAxiosError(error) && error.response?.status === 401 && getAccessToken()) void useSession.getState().signOut()
+  if (isAxiosError(error) && error.response?.status === 401 && getAccessToken()) recheckSession()
   return Promise.reject(error)
 })

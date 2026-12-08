@@ -56,10 +56,10 @@ export function updateMembershipStatus(universalId: string, appId: string, body:
 
 /**
  * Creates a CUSTOMER under one of this Fintech's apps, or links an existing one. 409 when the phone is in use.
- * @endpoint POST /fintech/consumers
+ * @endpoint POST /fintech/customers
  */
 export function createConsumer(body: CreateFintechConsumerDto): Promise<FintechCustomer> {
-  return apiSend('POST', E.consumers, body, (raw) => toCustomer(obj(raw)), () => {
+  return apiSend('POST', E.customers, body, (raw) => toCustomer(obj(raw)), () => {
     const row = {
       universalId: `USR_CUST_${crypto.randomUUID().slice(0, 8).toUpperCase()}`, firstName: body.firstName ?? '', lastName: body.lastName ?? '', phone: body.phone,
       email: body.email ?? '', kycStatus: 'T1', createdAt: new Date().toISOString(), memberships: [{ appId: body.appId, status: 'ACTIVE', joinedAt: new Date().toISOString() }],
@@ -71,18 +71,18 @@ export function createConsumer(body: CreateFintechConsumerDto): Promise<FintechC
 
 /**
  * A consumer this Fintech owns; `appId` narrows to one app.
- * @endpoint GET /fintech/consumers/{universalId}
+ * @endpoint GET /fintech/customers/{universalId}
  */
 export function getConsumer(universalId: string, appId: string): Promise<FintechCustomer> {
-  return apiRead(E.consumer(universalId), (raw) => toCustomer(obj(raw)), () => customerFixture(universalId), { appId })
+  return apiRead(E.customer(universalId), (raw) => toCustomer(obj(raw)), () => customerFixture(universalId), { appId })
 }
 
 /**
  * Read-only KYC snapshot: tier, verified flags, limits.
- * @endpoint GET /fintech/consumers/{universalId}/kyc
+ * @endpoint GET /fintech/customers/{universalId}/kyc
  */
 export function getConsumerKyc(universalId: string): Promise<FintechConsumerKyc> {
-  return apiRead(E.consumerKyc(universalId), (raw) => {
+  return apiRead(E.customerKyc(universalId), (raw) => {
     const o = child(obj(raw), 'kyc') ?? obj(raw)
     const l = child(o, 'limits', 'account_limit', 'accountLimit') ?? {}
     return {
@@ -94,10 +94,10 @@ export function getConsumerKyc(universalId: string): Promise<FintechConsumerKyc>
 
 /**
  * Wallet balance of an owned consumer (created if missing).
- * @endpoint GET /fintech/consumers/{universalId}/wallet
+ * @endpoint GET /fintech/customers/{universalId}/wallet
  */
 export function getConsumerWallet(universalId: string, currency = 'NGN'): Promise<FintechConsumerWallet> {
-  return apiRead(E.consumerWallet(universalId), (raw) => {
+  return apiRead(E.customerWallet(universalId), (raw) => {
     const o = child(obj(raw), 'wallet') ?? obj(raw)
     return { walletId: str(o, 'walletId', 'id', '_id') ?? null, currency: str(o, 'currency') ?? currency, balance: str(o, 'balance', 'availableBalance') ?? '0' }
   }, () => fx.consumerWalletPayload, { currency })
@@ -105,10 +105,10 @@ export function getConsumerWallet(universalId: string, currency = 'NGN'): Promis
 
 /**
  * Ledger rows of an owned consumer's wallet, by date range and credit/debit.
- * @endpoint GET /fintech/consumers/{universalId}/wallet/transactions
+ * @endpoint GET /fintech/customers/{universalId}/wallet/transactions
  */
 export function listConsumerWalletTransactions(universalId: string, params: FintechWalletTransactionsParams = {}): Promise<FintechWalletTransaction[]> {
-  return apiRead(E.consumerWalletTransactions(universalId), (raw) => list(raw, 'transactions', 'items', 'data').map((x) => toWalletTransaction(obj(x))), () => fx.walletTransactionsPayload, { ...params })
+  return apiRead(E.customerWalletTransactions(universalId), (raw) => list(raw, 'transactions', 'items', 'data').map((x) => toWalletTransaction(obj(x))), () => fx.walletTransactionsPayload, { ...params })
 }
 
 /**
