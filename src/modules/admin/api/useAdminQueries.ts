@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import {
   getAccounting, getAdminOverview, getAdminRewards, getMerchantPerformance, getRouting, getTreasury, listPlatformAccounts, listPlatformAdmins,
-  type AccountFilters, listAuditLog, listCustomerSegments, listDisputes, listExplorerCustomers, listKycQueue, listPricingServices, listResellers,
+  type AccountFilters, listAuditLog, listCustomerSegments, listDisputes, listExplorerCustomers, listKycQueue, listPricingServices, listResellers, getOrgKycTiers,
 } from '@/lib/api/numoni/admin.api'
 import { platformQueries } from '@/lib/api/numoni/platform.queries'
 import { numoniKeys } from '@/lib/api/numoni/query-keys'
@@ -33,6 +33,9 @@ export const useAdminCustomerSegmentsQuery = () => useSuspenseQuery({ queryKey: 
 export const useAdminExplorerCustomersQuery = () => useSuspenseQuery({ queryKey: K.explorerCustomers(), queryFn: listExplorerCustomers })
 
 export const useAdminKycQueueQuery = () => useSuspenseQuery({ queryKey: K.kycQueue(), queryFn: listKycQueue })
+
+/** The org KYC ladder (Starter / Verified / Enterprise caps) fintech, brand and reseller Compliance screens show. */
+export const useOrgKycTiersQuery = () => useSuspenseQuery({ queryKey: K.orgKycTiers(), queryFn: getOrgKycTiers })
 
 export const useAdminAuditLogQuery = () => useSuspenseQuery({ queryKey: K.auditLog(), queryFn: listAuditLog })
 

@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { FormSheet } from '@/components/ui/form-sheet'
+import type { OrgId } from '@/lib/api/numoni/types/org'
 import { useKycUpgrade, type Tier3Documents } from '../../lib/use-kyc-upgrade'
 import { DocumentInput } from '../shared/DocumentInput'
 
@@ -19,9 +20,12 @@ const DOCS: { key: keyof Tier3Documents; label: string }[] = [
 /**
  * A business account's KYC upgrade — Tier 2: CAC (rc) + director BVN;
  * Tier 3: director ID + proof of address, uploaded first. Merchant, brand,
- * enterprise and reseller consoles share it.
+ * enterprise and reseller consoles share it. With `orgId` (fintech, brand,
+ * reseller) it goes to `POST /orgs/{orgId}/compliance` (Prembly); without,
+ * to the journey's `kyc/tier2|tier3`.
  */
-export function BusinessKycSheet({ kycTier, next, open, onOpenChange }: {
+export function BusinessKycSheet({ orgId, kycTier, next, open, onOpenChange }: {
+  orgId?: OrgId
   kycTier: 1 | 2 | 3
   next?: TierUnlock
   open: boolean
@@ -35,7 +39,11 @@ export function BusinessKycSheet({ kycTier, next, open, onOpenChange }: {
   const submit = async () => {
     if (kycTier === 1 && (!cac.trim() || bvn.length < 11)) return toast.error('CAC number and 11-digit BVN are required for Tier 2')
     if (kycTier === 2 && (!docs.directorId || !docs.addressProof)) return toast.error('Upload director ID and proof of address for Tier 3')
-    const ok = kycTier === 1 ? await kyc.submitTier2({ rc: cac.trim(), bvn }) : await kyc.submitTier3(docs)
+    const ok = orgId
+      ? kycTier === 1
+        ? await kyc.submitOrgTier2(orgId, { cac: cac.trim(), bvn })
+        : await kyc.submitOrgTier3(orgId, { directorId: docs.directorId!, addressProof: docs.addressProof! })
+      : kycTier === 1 ? await kyc.submitTier2({ rc: cac.trim(), bvn }) : await kyc.submitTier3(docs)
     if (!ok) return
     onOpenChange(false)
     setCac(''); setBvn(''); setDocs({})

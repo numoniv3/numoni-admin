@@ -1,9 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { uploadFile } from '@/lib/api/numoni/account.api'
 import { apiErrorMessage } from '@/lib/api/numoni/errors'
+import { upgradeOrgCompliance } from '@/lib/api/numoni/org.api'
+import { numoniKeys } from '@/lib/api/numoni/query-keys'
+import type { OrgId } from '@/lib/api/numoni/types/org'
 import { authClient } from '@/lib/auth/client'
 import { useSession } from '@/store/use-session-store'
 
@@ -23,6 +27,13 @@ export interface Tier3Documents {
 
 const upload = (file?: File) => (file ? uploadFile(file, 'kyc').then((f) => f.key) : Promise.resolve(undefined))
 
+/** Uploads a KYC document and returns its link — Prembly fetches org Tier 3 documents by HTTPS URL. */
+const uploadForUrl = async (file: File, label: string) => {
+  const { url } = await uploadFile(file, 'kyc')
+  if (!/^https:\/\//i.test(url)) throw new Error(`The ${label} upload didn’t return a secure link — try again`)
+  return url
+}
+
 /**
  * Submits a KYC tier (`POST /journey/kyc/tier2|tier3`) and re-reads the
  * session, so every screen picks up the new tier from the token. Compliance
@@ -31,6 +42,7 @@ const upload = (file?: File) => (file ? uploadFile(file, 'kyc').then((f) => f.ke
  */
 export function useKycUpgrade() {
   const refresh = useSession((s) => s.refresh)
+  const queryClient = useQueryClient()
   const [busy, setBusy] = useState(false)
 
   const run = async (submit: () => Promise<unknown>) => {
@@ -63,5 +75,25 @@ export function useKycUpgrade() {
   const applyComplianceResult = (result: { targetTier: 'T2' | 'T3'; bvn?: string; nin?: string; complianceRef?: string }) =>
     run(() => authClient.run('kyc-compliance-result', result))
 
-  return { busy, submitTier2, submitTier3, applyComplianceResult }
+  /**
+   * An organisation's upgrade (fintech, brand, reseller) — `POST /orgs/{orgId}/compliance`,
+   * verified with Prembly. Tier 2: CAC + BVN; Tier 3: director ID + proof of address,
+   * uploaded first and sent as HTTPS links. The Compliance screen re-reads afterwards.
+   */
+  const submitOrgTier2 = async (orgId: OrgId, { cac, bvn }: { cac: string; bvn: string }) => {
+    const ok = await run(() => upgradeOrgCompliance(orgId, { cac, bvn }))
+    if (ok) await queryClient.invalidateQueries({ queryKey: numoniKeys.org.compliance(orgId) })
+    return ok
+  }
+
+  const submitOrgTier3 = async (orgId: OrgId, docs: Required<Pick<Tier3Documents, 'directorId' | 'addressProof'>>) => {
+    const ok = await run(async () => {
+      const [directorIdUrl, addressProofUrl] = await Promise.all([uploadForUrl(docs.directorId, 'director ID'), uploadForUrl(docs.addressProof, 'proof of address')])
+      return upgradeOrgCompliance(orgId, { directorIdUrl, addressProofUrl })
+    })
+    if (ok) await queryClient.invalidateQueries({ queryKey: numoniKeys.org.compliance(orgId) })
+    return ok
+  }
+
+  return { busy, submitTier2, submitTier3, submitOrgTier2, submitOrgTier3, applyComplianceResult }
 }

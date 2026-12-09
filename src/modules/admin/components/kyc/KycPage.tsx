@@ -8,6 +8,7 @@ import { useAdminKycQueueQuery } from '../../api/useAdminQueries'
 import { KycDocumentsSheet } from '@/modules/admin/components/kyc/KycDocumentsSheet'
 import { ProviderStatusCard } from '@/modules/admin/components/kyc/ProviderStatusCard'
 import { TierLaddersCard } from '@/modules/admin/components/kyc/TierLaddersCard'
+import { OrgKycTiersCard } from '@/modules/admin/components/kyc/OrgKycTiersCard'
 import { KycQueueCard } from '@/modules/admin/components/kyc/KycQueueCard'
 import { kindGroup } from '@/modules/admin/components/kyc/kind-group'
 
@@ -48,6 +49,9 @@ export function KycPage() {
 
       {/* queue table */}
       <KycQueueCard decide={decide} q={q} risk={risk} rows={rows} setQ={setQ} setRisk={setRisk} setType={setType} setViewing={setViewing} type={type} />
+
+      {/* Org KYC tier policy — GET/PUT /admin/kyc/org-tiers */}
+      <OrgKycTiersCard />
 
       <div className="grid lg:grid-cols-2 gap-4 mb-4">
         {/* Tier ladders */}

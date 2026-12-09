@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { inviteAdmin, setAccountLimits, setAccountStatus } from '@/lib/api/numoni/admin.api'
+import { inviteAdmin, saveOrgKycTiers, setAccountLimits, setAccountStatus } from '@/lib/api/numoni/admin.api'
 import { apiErrorMessage } from '@/lib/api/numoni/errors'
 import { numoniKeys } from '@/lib/api/numoni/query-keys'
 import type { AccountLimits, AccountStatus, AdminInvite, PlatformAccount } from '@/lib/api/numoni/types/admin'
+import type { OrgKycTier } from '@/lib/api/numoni/types/org'
 
 const K = numoniKeys.admin
 
@@ -53,5 +54,18 @@ export function useSetAccountLimits() {
       toast.success('Limits updated')
     },
     onError: (e) => toast.error('Couldn’t update the limits', { description: apiErrorMessage(e) }),
+  })
+}
+
+/** Saves the org KYC ladder (`PUT /admin/kyc/org-tiers`); org Compliance screens read it next time they load. */
+export function useSaveOrgKycTiers() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (tiers: OrgKycTier[]) => saveOrgKycTiers(tiers),
+    onSuccess: (tiers) => {
+      queryClient.setQueryData(K.orgKycTiers(), tiers)
+      toast.success('Tier policy saved', { description: 'Fintech, brand and reseller Compliance screens use the new caps.' })
+    },
+    onError: (e) => toast.error('Couldn’t save the tier policy', { description: apiErrorMessage(e) }),
   })
 }

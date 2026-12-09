@@ -1,5 +1,6 @@
 import { toPolicy } from './account.api'
 import { NUMONI_ENDPOINTS } from './endpoints'
+import { DEFAULT_ORG_KYC_TIERS, toOrgKycTiers } from './org.api'
 import { accountPolicy } from './mocks/account'
 import { child, fullName, list, num, obj, str, tier, type Obj } from './parse'
 import { apiGet, apiRead, apiSend } from './request'
@@ -11,6 +12,7 @@ import {
 } from './mocks/admin'
 import { attributionSeries, auditLog, kycQueue, partners, pricingServices, resellers, segmentData } from './mocks/platform'
 import type { AccountPolicy } from './types/account'
+import type { OrgKycTier } from './types/org'
 import type {
   Account, AccountingMonth, AccountLimits, AccountStatus, AdminInvite, AdminRaffle, AdminRewardProgram, AgeRangeShare, AutoRefund, BrandCardCount,
   CampaignMixSlice, Dispute, ExplorerCustomer, JournalEntry, JourneyState, MerchantSettlement, MerchantVolumePoint, Payout, PlatformAccount,
@@ -86,11 +88,28 @@ export function listExplorerCustomers(): Promise<ExplorerCustomer[]> {
 // ── Compliance ───────────────────────────────────────────────────────────────
 
 /**
- * KYC / KYB submissions waiting for a decision.
+ * KYC / KYB submissions waiting for a decision — Compliance MS, verified with Prembly.
  * @endpoint GET /admin/kyc/queue
  */
 export function listKycQueue(): Promise<KycCase[]> {
   return apiGet(E.kycQueue, () => kycQueue)
+}
+
+/**
+ * The organisation KYC ladder every fintech / brand / reseller Compliance
+ * screen shows: each tier's name, caps (`null` = unlimited) and requirements.
+ * @endpoint GET /admin/kyc/org-tiers
+ */
+export function getOrgKycTiers(): Promise<OrgKycTier[]> {
+  return apiRead(E.orgKycTiers, toOrgKycTiers, () => ({ tiers: DEFAULT_ORG_KYC_TIERS }))
+}
+
+/**
+ * Saves the organisation KYC ladder; Compliance screens pick it up on their next read.
+ * @endpoint PUT /admin/kyc/org-tiers
+ */
+export function saveOrgKycTiers(tiers: OrgKycTier[]): Promise<OrgKycTier[]> {
+  return apiSend('PUT', E.orgKycTiers, { tiers }, toOrgKycTiers, (body) => body)
 }
 
 /**

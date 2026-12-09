@@ -20,6 +20,7 @@ export const numoniKeys = {
     customerSegments: () => [...numoniKeys.admin.all, 'customers', 'segments'] as const,
     explorerCustomers: () => [...numoniKeys.admin.all, 'explorer', 'customers'] as const,
     kycQueue: () => [...numoniKeys.admin.all, 'kyc', 'queue'] as const,
+    orgKycTiers: () => [...numoniKeys.admin.all, 'kyc', 'org-tiers'] as const,
     auditLog: () => [...numoniKeys.admin.all, 'audit-log'] as const,
     treasury: () => [...numoniKeys.admin.all, 'treasury'] as const,
     accounting: () => [...numoniKeys.admin.all, 'accounting'] as const,
